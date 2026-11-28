@@ -17,6 +17,6 @@ agy loads `rules/AGENTS.md`.
 
 ### Cursor
 
-The Cursor port lives in `rules/fast-io-lite*.mdc` (main rules, pstack entry, turn receipt), listed in `.cursor-plugin/plugin.json`.
+The Cursor port lives in `rules/fast-io-lite.mdc` (main rules, pstack entry, and turn receipt), referenced by `.cursor-plugin/plugin.json`.
 
-In the Cursor CLI (checked on 2026.11.22), plugin rules are not loaded, and `~/.cursor/rules` is only found when the workspace sits under the home directory. For every workspace, paste the bodies of the three `.mdc` files, without their frontmatter, into Cursor Settings > Rules > User Rules.
+In the Cursor CLI (checked on 2026.11.22), plugin rules are not loaded, and `~/.cursor/rules` is only found when the workspace sits under the home directory. Copy `rules/fast-io-lite.mdc` into the parent workspace's `.cursor/rules/` directory (e.g. `C:\repos\.cursor\rules\`), or paste its body without frontmatter into Cursor Settings > Rules > User Rules.
