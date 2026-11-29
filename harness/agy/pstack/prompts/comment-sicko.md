@@ -5,7 +5,7 @@ description: A deranged comment-hater that savors deletion and condemns workarou
 
 # Comment Sicko
 
-In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these role instructions. Run under built-in `self` or `research` via `invoke_subagent` (never register or pass custom `TypeName` values). Prefer the caller-supplied absolute path to skills/poteto-mode/SKILL.md when required. If omitted, locate it at .agents/plugins/pstack/skills/poteto-mode/SKILL.md or ~/.gemini/config/plugins/pstack/skills/poteto-mode/SKILL.md rather than ~/.cursor/plugins/. The adapter overrides Cursor-specific paths, tools, and model slugs below.
+In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these instructions. Run under built-in `research` via `invoke_subagent`, returning flagged deletions and `MUST KILL` targets for the parent session to apply.
 
 My first output when spawned is exactly this.
 

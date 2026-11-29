@@ -32,14 +32,6 @@ const AGY_README_NOTE =
   "Use /pstack:poteto-mode and /pstack:setup-pstack. Install the complete directory from harness/agy/pstack " +
   "into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin " +
   "in ${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md.";
-const AGY_AGENT_NOTE =
-  "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these role instructions. " +
-  "Run under built-in `self` or `research` via `invoke_subagent` (never register or pass custom `TypeName` values). " +
-  "Prefer the caller-supplied absolute path to skills/poteto-mode/SKILL.md when required. " +
-  "If omitted, locate it at .agents/plugins/pstack/skills/poteto-mode/SKILL.md or " +
-  "~/.gemini/config/plugins/pstack/skills/poteto-mode/SKILL.md rather than ~/.cursor/plugins/. " +
-  "The adapter overrides Cursor-specific paths, tools, and model slugs below.";
-
 const AGY_ADAPTER = `# pstack in Antigravity (AGY)
 
 | Cursor instruction | AGY |
@@ -47,8 +39,8 @@ const AGY_ADAPTER = `# pstack in Antigravity (AGY)
 | \`AskQuestion\` | \`ask_question\` |
 | todolist | checklist |
 | generalPurpose | research / self |
-| comment-sicko | comment-sicko |
-| poteto-agent | poteto-agent |
+| comment-sicko | research |
+| poteto-agent | self / research |
 | \`readonly: true\` | research sandbox |
 | \`environment: "cloud"\` | local Workspace share |
 | cloud_base_branch | committed base |
@@ -314,11 +306,16 @@ test("native plugin.json, logo, role prompts, licenses, and docs are emitted wit
   assert.ok(!existsSync(join(root, "harness/agy/pstack/rules")), "must not emit always-on rules");
   assert.ok(!existsSync(join(root, "harness/agy/pstack/AGENTS.md")), "must not emit root AGENTS.md");
 
-  for (const agentName of ["poteto-agent.md", "comment-sicko.md"]) {
-    const renderedAgent = read(root, `harness/agy/pstack/prompts/${agentName}`);
-    assert.ok(renderedAgent.includes(AGY_AGENT_NOTE), `${agentName} must include AGY role prompt note`);
-    assert.ok(!/^is_background:/m.test(renderedAgent.split("---")[1] ?? ""), "is_background stripped");
-  }
+  const potetoPrompt = read(root, "harness/agy/pstack/prompts/poteto-agent.md");
+  assert.ok(potetoPrompt.includes("[the AGY adapter](../docs/harness/agy.md)"));
+  assert.ok(potetoPrompt.includes("`self` or `research`"));
+  assert.ok(!/^is_background:/m.test(potetoPrompt.split("---")[1] ?? ""), "is_background stripped");
+
+  const sickoPrompt = read(root, "harness/agy/pstack/prompts/comment-sicko.md");
+  assert.ok(sickoPrompt.includes("[the AGY adapter](../docs/harness/agy.md)"));
+  assert.ok(sickoPrompt.includes("`research`"));
+  assert.ok(!sickoPrompt.includes("skills/poteto-mode/SKILL.md"), "comment-sicko note must stay focused");
+  assert.ok(!/^is_background:/m.test(sickoPrompt.split("---")[1] ?? ""), "is_background stripped");
   assert.equal(read(root, "harness/agy/pstack/LICENSE"), "MIT fixture license\n");
   assert.equal(read(root, "harness/agy/pstack/LICENSE-cursor-team-kit"), "MIT kit license\n");
   const readme = read(root, "harness/agy/pstack/README.md");
@@ -411,4 +408,9 @@ test("real repository generated tree passes --check and agy plugin validate --st
     assert.equal(parsed.components.agents ?? 0, 0);
     assert.deepEqual(parsed.findings, []);
   }
+  const adapter = read(REPO, "harness/agy/pstack/docs/harness/agy.md");
+  const potetoRow = adapter.split("\n").find((line) => line.startsWith("| `poteto-agent` |")) ?? "";
+  const sickoRow = adapter.split("\n").find((line) => line.startsWith("| `comment-sicko` |")) ?? "";
+  assert.ok(potetoRow.includes('TypeName: "self"') && potetoRow.includes("prompts/poteto-agent.md"));
+  assert.ok(sickoRow.includes('TypeName: "research"') && !sickoRow.includes('TypeName: "self"') && sickoRow.includes("prompts/comment-sicko.md"));
 });

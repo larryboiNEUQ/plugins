@@ -59,13 +59,19 @@ const AGY_README_NOTE =
   "Use /pstack:poteto-mode and /pstack:setup-pstack. Install the complete directory from harness/agy/pstack " +
   "into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin " +
   "in ${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md.";
-const AGY_AGENT_NOTE =
-  "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these role instructions. " +
-  "Run under built-in `self` or `research` via `invoke_subagent` (never register or pass custom `TypeName` values). " +
-  "Prefer the caller-supplied absolute path to skills/poteto-mode/SKILL.md when required. " +
-  "If omitted, locate it at .agents/plugins/pstack/skills/poteto-mode/SKILL.md or " +
-  "~/.gemini/config/plugins/pstack/skills/poteto-mode/SKILL.md rather than ~/.cursor/plugins/. " +
-  "The adapter overrides Cursor-specific paths, tools, and model slugs below.";
+const AGY_PROMPT_NOTES = {
+  "poteto-agent.md":
+    "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these instructions. " +
+    "Run under built-in `self` or `research` via `invoke_subagent`. " +
+    "Prefer the caller-supplied absolute path to skills/poteto-mode/SKILL.md; otherwise use " +
+    ".agents/plugins/pstack/skills/poteto-mode/SKILL.md or " +
+    "~/.gemini/config/plugins/pstack/skills/poteto-mode/SKILL.md. " +
+    "The adapter sets active AGY paths, tools, and model routing.",
+  "comment-sicko.md":
+    "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these instructions. " +
+    "Run under built-in `research` via `invoke_subagent`, returning flagged deletions and `MUST KILL` targets " +
+    "for the parent session to apply.",
+};
 
 function safeStat(path) {
   const local = relative(ROOT, path);
@@ -213,7 +219,7 @@ function agyAgent(src, problems) {
   }
   const body = text.replace(/^---\n[\s\S]*?\n---\n*/, "");
   const header = `---\n${keep.name ?? `name: ${expectedName}`}\n${keep.description ?? "description:"}\n---`;
-  return insertAfterH1(`${header}\n\n${body}`, AGY_AGENT_NOTE);
+  return insertAfterH1(`${header}\n\n${body}`, AGY_PROMPT_NOTES[src]);
 }
 
 const problems = [];
