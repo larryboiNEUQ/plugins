@@ -60,7 +60,8 @@ const AGY_README_NOTE =
   "into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin " +
   "in ${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md.";
 const AGY_AGENT_NOTE =
-  "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following this agent. " +
+  "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these role instructions. " +
+  "Run under built-in `self` or `research` via `invoke_subagent` (never register or pass custom `TypeName` values). " +
   "Prefer the caller-supplied absolute path to skills/poteto-mode/SKILL.md when required. " +
   "If omitted, locate it at .agents/plugins/pstack/skills/poteto-mode/SKILL.md or " +
   "~/.gemini/config/plugins/pstack/skills/poteto-mode/SKILL.md rather than ~/.cursor/plugins/. " +
@@ -302,14 +303,12 @@ for (const name of KIT_SKILLS) {
     put(`skills/${name}/${relative(join(KIT, "skills", name), path)}`, relative(ROOT, path));
   }
 }
-put("agents/poteto-agent.md", "pstack/agents/poteto-agent.md", {
-  bytes: Buffer.from(agyAgent("poteto-agent.md", [])),
-  executable: false,
-});
-put("agents/comment-sicko.md", "pstack/agents/comment-sicko.md", {
-  bytes: Buffer.from(agyAgent("comment-sicko.md", [])),
-  executable: false,
-});
+for (const agentFile of ["poteto-agent.md", "comment-sicko.md"]) {
+  put(`prompts/${agentFile}`, `pstack/agents/${agentFile}`, {
+    bytes: Buffer.from(agyAgent(agentFile, [])),
+    executable: false,
+  });
+}
 for (const path of walk(join(PSTACK, GUIDE))) {
   put(`${GUIDE}/${relative(join(PSTACK, GUIDE), path)}`, relative(ROOT, path));
 }

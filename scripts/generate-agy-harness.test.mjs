@@ -33,7 +33,8 @@ const AGY_README_NOTE =
   "into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin " +
   "in ${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md.";
 const AGY_AGENT_NOTE =
-  "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following this agent. " +
+  "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these role instructions. " +
+  "Run under built-in `self` or `research` via `invoke_subagent` (never register or pass custom `TypeName` values). " +
   "Prefer the caller-supplied absolute path to skills/poteto-mode/SKILL.md when required. " +
   "If omitted, locate it at .agents/plugins/pstack/skills/poteto-mode/SKILL.md or " +
   "~/.gemini/config/plugins/pstack/skills/poteto-mode/SKILL.md rather than ~/.cursor/plugins/. " +
@@ -275,7 +276,7 @@ test("emitted tree keeps unprefixed names, bundles kit skills, excludes make-bot
   const alpha = read(root, "harness/agy/pstack/skills/alpha/SKILL.md");
   assert.ok(alpha.includes("name: alpha"));
   assert.ok(alpha.includes("../tdd/SKILL.md"));
-  assert.ok(alpha.includes("../../agents/comment-sicko.md"));
+  assert.ok(alpha.includes("../../prompts/comment-sicko.md"));
   assert.ok(alpha.includes("https://github.com/cursor/plugins/blob/main/pstack/automations/nightly.md"));
   assert.ok(alpha.includes("https://github.com/cursor/plugins/blob/main/pstack/skills/make-bot-ui/SKILL.md"));
 });
@@ -299,7 +300,7 @@ test("frontmatter strips Cursor-only keys, preserves disable-model-invocation, a
   assert.ok(teach.includes("argument-hint: |\n  multi\n  line"));
 });
 
-test("native plugin.json, logo, agents, licenses, and docs are emitted without always-on rules", () => {
+test("native plugin.json, logo, role prompts, licenses, and docs are emitted without agents or always-on rules", () => {
   const root = fixture();
   generateOrFail(root);
 
@@ -309,12 +310,13 @@ test("native plugin.json, logo, agents, licenses, and docs are emitted without a
   assert.equal(manifest.logo, "assets/logo.png");
   assert.equal(manifest.$schema, undefined, "native AGY manifest omits $schema");
   assert.ok(existsSync(join(root, "harness/agy/pstack/assets/logo.png")));
+  assert.ok(!existsSync(join(root, "harness/agy/pstack/agents")), "must not emit custom plugin agents");
   assert.ok(!existsSync(join(root, "harness/agy/pstack/rules")), "must not emit always-on rules");
   assert.ok(!existsSync(join(root, "harness/agy/pstack/AGENTS.md")), "must not emit root AGENTS.md");
 
   for (const agentName of ["poteto-agent.md", "comment-sicko.md"]) {
-    const renderedAgent = read(root, `harness/agy/pstack/agents/${agentName}`);
-    assert.ok(renderedAgent.includes(AGY_AGENT_NOTE), `${agentName} must include AGY agent note`);
+    const renderedAgent = read(root, `harness/agy/pstack/prompts/${agentName}`);
+    assert.ok(renderedAgent.includes(AGY_AGENT_NOTE), `${agentName} must include AGY role prompt note`);
     assert.ok(!/^is_background:/m.test(renderedAgent.split("---")[1] ?? ""), "is_background stripped");
   }
   assert.equal(read(root, "harness/agy/pstack/LICENSE"), "MIT fixture license\n");
@@ -406,7 +408,7 @@ test("real repository generated tree passes --check and agy plugin validate --st
         (name) => name !== "make-bot-ui" && existsSync(join(REPO, "pstack", "skills", name, "SKILL.md")),
       ).length + 3;
     assert.equal(parsed.components.skills, expectedSkills);
-    assert.equal(parsed.components.agents, 2);
+    assert.equal(parsed.components.agents ?? 0, 0);
     assert.deepEqual(parsed.findings, []);
   }
 });
