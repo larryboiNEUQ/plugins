@@ -2,7 +2,7 @@
   "name": "pstack-pi-harness",
   "private": true,
   "type": "module",
-  "version": "0.15.49",
+  "version": "0.15.50",
   "pi": {
     "skills": [
       "./skills"
