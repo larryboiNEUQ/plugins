@@ -44,10 +44,31 @@ This package ships no `rules/AGENTS.md`, hooks, or MCP servers. Installing it ne
 
 ## Two-tier delegation and model routing
 
-Antigravity separates lightweight subagent spawning from exact-slug multi-model orchestration:
+Antigravity separates lightweight subagent spawning, exact-slug multi-model orchestration, and optional Cursor CLI delegation:
 
 1. **`invoke_subagent` (single-family tier routing)**: Accepts `Model` values `"inherit"`, `"flash_lite"`, `"flash"`, or `"pro"`, plus `Workspace` values `"inherit"`, `"share"`, or `"branch"`. It cannot pin an arbitrary cross-vendor model slug. Use `invoke_subagent` with built-in `TypeName: "research"` or `"self"` when the role resolves to `inherit-parent` / `auto`, when running single-family delegates, or when the operator chose single-family execution.
 2. **Native `swarm` (exact model-slug routing across families)**: Call `swarm(action: "models", all: true)` (or `agy models` from the CLI) to inspect live entitled slugs and remaining quotas across Gemini (`gemini-*`), Claude (`claude-*`), and GPT-OSS (`gpt-*`) families. Spawn each explicit model seat with `swarm(action: "add", name: "<seat>", model: "<exact-slug>", workspace: "share" | "branch" | "inherit", brief: "...")`. After collecting results and merging or landing verified changes, call `swarm(action: "kill", name: "<seat>")` to clean up temporary `share` or `branch` workspaces.
+3. **Cursor CLI delegation (`cursor-cli:`)**: When a role or panel seat in `models.md` carries a `cursor-cli:` prefix, dispatch it via `run_command` to the local Cursor CLI (`agent -p`) instead of `invoke_subagent` or `swarm`.
+
+### Cursor CLI delegation (`cursor-cli:`)
+
+- **Syntax in `models.md`**:
+  - Single model: `cursor-cli:<model-id>[@<effort>]` (for example `cursor-cli:claude-opus-5-5@medium`, `cursor-cli:gpt-6.2-astra`, `cursor-cli:gpt-6.2-sol`).
+  - Size-tiered pair for a single panel seat: `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `cursor-cli:gpt-6.2-astra|gpt-6.2-sol`).
+- **Deterministic size threshold for `<large>|<small>`**:
+  - Pick `<large>` when ANY holds (or the operator explicitly asks for large / `astra`):
+    1. Scoped diff or target touches `> 5` files or `> 300` total changed lines (`insertions + deletions` from `git diff --shortstat`), OR
+    2. Scope spans `>= 2` top-level modules/directories, touches architecture, data model, protocol, concurrency, permissions, or state machine logic, OR runs an `arena` bakeoff.
+  - Pick `<small>` otherwise (`<= 5` files and `<= 300` changed lines in a single module/local fix, or when the operator explicitly asks for small / `sol`).
+  - Measure scope before spawning and state which branch (`large` or `small`) fired and why.
+- **Hard/subtle problems ("难问题")**: Route via `judgment and prose` (or explicit hard-problem escalation) when configured with `cursor-cli:claude-opus-5-5@medium`.
+- **Execution contract via `run_command`**:
+  - Write the prompt to a temporary UTF-8 file (`--prompt-file <path>`) to avoid shell quoting issues.
+  - Invoke:
+    `agent -p -m <model-id> [--reasoning-effort <effort>] --output-format plain --no-subagents --no-memory --cwd <dir> --prompt-file <prompt-file>`
+  - Read-only roles (`interrogate reviewers`, `arena cross-judge pool`, read-only `judgment and prose`): pass `--permission-mode plan`, prohibit edits in the prompt, and check `git status` afterward.
+  - Write-capable roles (e.g. `arena runners`): assign each runner an isolated worktree or output directory via `--cwd` and use `--permission-mode acceptEdits` or `auto` inside that isolated directory only.
+  - Preserve exact errors if `agent` fails or is unavailable; ask before substituting.
 
 ### Model configuration (`models.md`)
 
@@ -56,6 +77,7 @@ The Cursor `pstack-models.mdc` file maps to `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/
 The file uses plain key-value lines (no `.mdc` frontmatter) with `# defaults: 3` and `# budget:` headers, optional `opus:`, `fable:`, `gemini:`, and legacy `grok:` family shorthands, and exact active role labels from `setup-pstack`:
 
 - Resolve an exact role override first (preserving panel list length and seat order). Note that commas inside a role name before the colon (such as `feature, refactoring:`) belong to that single role key; split commas only on the right-hand model list.
+- Entries prefixed with `cursor-cli:` route directly to Cursor CLI delegation (tier 3) without AGY family shorthand remapping.
 - Otherwise resolve upstream `claude-opus-*` via `opus:`, `claude-fable-*` via `fable:`, `gemini-*` via `gemini:`, and legacy `grok-` / `gpt-` defaults via `grok:`, or fall back to `inherit-parent` while disclosing unmapped defaults and any reduced cross-vendor diversity (note that `claude-opus-*` and `claude-fable-*` share one Claude vendor for Arena's cross-judge check).
 - `inherit-parent` and `auto` run on the parent model (`Model: "inherit"` in `invoke_subagent`, or omitting `model` in `swarm`).
 - Dynamic effort follows upstream `poteto-mode` (`low < medium < high < xhigh`, capped at `xhigh`; starting from the chosen budget baseline, stepping up one level for the hardest tasks and down for routine or mechanical work). Match the nearest entitled variant slug exposed by `swarm(action: "models", all: true)` within the same family (for example `gemini-4-neon-xhigh`, `gemini-4-neon-high`, `gemini-4-hydrogen-high`, `claude-opus-5-5-high`, `claude-sonnet-5-5-medium`, `gpt-oss-120b-medium`), or pass `--effort` when invoking `agy` CLI sessions. Never invent unentitled slugs or `-fast` suffixes.
@@ -65,11 +87,11 @@ The file uses plain key-value lines (no `.mdc` frontmatter) with `# defaults: 3`
 
 Follow `/pstack:setup-pstack` with these Antigravity rules:
 
-1. Inspect live entitled models via `swarm(action: "models", all: true)` (preferring it inside an active session; `agy models` is the CLI equivalent). Never read credential files to infer entitlements.
+1. Inspect live entitled AGY models via `swarm(action: "models", all: true)` (preferring it inside an active session; `agy models` is the CLI equivalent). When configuring or validating `cursor-cli:` entries, inspect Cursor CLI models via `agent models`. Never read credential files to infer entitlements.
 2. Read `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` if it exists, preserving valid active role choices, replacing stale legacy defaults per `setup-pstack` step 2 when approved, and dropping retired roles after listing them.
-3. Offer the three upstream reasoning budgets (`large`, `medium`, `small`; coercing any legacy `unlimited` to `large`) via `ask_question`, map the 9 active roles (`# defaults: 3`) to verified live AGY model slugs (plus `inherit-parent` / `auto`), and show the full proposed table, any effort clamping (for families whose highest variant is `high`, such as `claude-opus-5-5-high`), and cross-vendor panel diversity.
+3. Offer the three upstream reasoning budgets (`large`, `medium`, `small`; coercing any legacy `unlimited` to `large`) via `ask_question`, map the 9 active roles (`# defaults: 3`) to verified live AGY model slugs (plus `inherit-parent` / `auto`, or operator-requested `cursor-cli:` entries), and show the full proposed table, any effort clamping (for families whose highest variant is `high`, such as `claude-opus-5-5-high`), and cross-vendor panel diversity.
 4. Wait for explicit operator approval before writing. On cancel, write nothing.
-5. Re-validate every non-alias slug against the live model list before writing. Back up any existing `models.md` to `models.md.bak`, write to a staged temporary file in the same directory, read back to verify non-empty parseable rows, and atomically rename into `models.md`. Never touch `~/.gemini/config/config.json` or `~/.gemini/antigravity-cli/settings.json`.
+5. Re-validate every non-alias AGY slug against the live AGY model list and every `cursor-cli:` entry (including both halves of `<large>|<small>` pairs) against `agent models` before writing. Back up any existing `models.md` to `models.md.bak`, write to a staged temporary file in the same directory, read back to verify non-empty parseable rows, and atomically rename into `models.md`. Never touch `~/.gemini/config/config.json` or `~/.gemini/antigravity-cli/settings.json`.
 
 ## Paths, transcripts, scheduling, and Cursor-only features
 

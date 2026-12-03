@@ -413,4 +413,6 @@ test("real repository generated tree passes --check and agy plugin validate --st
   const sickoRow = adapter.split("\n").find((line) => line.startsWith("| `comment-sicko` |")) ?? "";
   assert.ok(potetoRow.includes('TypeName: "self"') && potetoRow.includes("prompts/poteto-agent.md"));
   assert.ok(sickoRow.includes('TypeName: "research"') && !sickoRow.includes('TypeName: "self"') && sickoRow.includes("prompts/comment-sicko.md"));
+  assert.ok(adapter.includes("cursor-cli:"), "adapter must document cursor-cli: delegation");
+  assert.ok(adapter.includes("`> 5` files") && adapter.includes("`> 300` total changed lines"), "adapter must document > 5 files / > 300 lines threshold");
 });

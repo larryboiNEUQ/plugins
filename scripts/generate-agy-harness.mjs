@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = realpathSync(join(dirname(fileURLToPath(import.meta.url)), ".."));
+const rel = (from, to) => relative(from, to).replaceAll("\\", "/");
 const PSTACK = join(ROOT, "pstack");
 const SKILLS = join(PSTACK, "skills");
 const KIT = join(ROOT, "cursor-team-kit");
@@ -301,12 +302,12 @@ function put(emitted, src, override) {
 for (const skill of skills) {
   if (EXCLUDE.has(skill)) continue;
   for (const path of walk(join(SKILLS, skill))) {
-    put(`skills/${skill}/${relative(join(SKILLS, skill), path)}`, relative(ROOT, path));
+    put(`skills/${skill}/${rel(join(SKILLS, skill), path)}`, rel(ROOT, path));
   }
 }
 for (const name of KIT_SKILLS) {
   for (const path of walk(join(KIT, "skills", name))) {
-    put(`skills/${name}/${relative(join(KIT, "skills", name), path)}`, relative(ROOT, path));
+    put(`skills/${name}/${rel(join(KIT, "skills", name), path)}`, rel(ROOT, path));
   }
 }
 for (const agentFile of ["poteto-agent.md", "comment-sicko.md"]) {
@@ -316,18 +317,18 @@ for (const agentFile of ["poteto-agent.md", "comment-sicko.md"]) {
   });
 }
 for (const path of walk(join(PSTACK, GUIDE))) {
-  put(`${GUIDE}/${relative(join(PSTACK, GUIDE), path)}`, relative(ROOT, path));
+  put(`${GUIDE}/${rel(join(PSTACK, GUIDE), path)}`, rel(ROOT, path));
 }
 put(ADAPTER, `pstack/${ADAPTER}`);
 const extras = join(PSTACK, "docs/harness/agy");
 if (safeStat(extras)?.isDirectory()) {
-  for (const path of walk(extras)) put(relative(PSTACK, path), relative(ROOT, path));
+  for (const path of walk(extras)) put(rel(PSTACK, path), rel(ROOT, path));
 }
 const assetsDir = join(PSTACK, "assets");
 const hasLogo = Boolean(safeStat(join(assetsDir, "logo.png"))?.isFile());
 if (safeStat(assetsDir)?.isDirectory()) {
   for (const path of walk(assetsDir)) {
-    put(`assets/${relative(assetsDir, path)}`, relative(ROOT, path));
+    put(`assets/${rel(assetsDir, path)}`, rel(ROOT, path));
   }
 }
 put("README.md", "pstack/README.md");
@@ -413,7 +414,7 @@ if (errors.length + dangling.length > 0) process.exit(1);
 if (safeStat(OUT)) walk(OUT);
 
 if (process.argv.includes("--check")) {
-  const onDisk = new Map(existsSync(OUT) ? walk(OUT).map((path) => [relative(OUT, path), file(path)]) : []);
+  const onDisk = new Map(existsSync(OUT) ? walk(OUT).map((path) => [rel(OUT, path), file(path)]) : []);
   const drifted = [...new Set([...rendered.keys(), ...onDisk.keys()])].sort().filter((path) => {
     const [want, have] = [rendered.get(path), onDisk.get(path)];
     return !want || !have || !want.bytes.equals(have.bytes) || want.executable !== have.executable;
