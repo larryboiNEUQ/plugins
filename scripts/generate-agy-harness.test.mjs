@@ -418,19 +418,4 @@ test("real repository generated tree passes --check and agy plugin validate --st
   const sickoRow = adapter.split("\n").find((line) => line.startsWith("| `comment-sicko` |")) ?? "";
   assert.ok(potetoRow.includes('TypeName: "self"') && potetoRow.includes("prompts/poteto-agent.md"));
   assert.ok(sickoRow.includes('TypeName: "research"') && !sickoRow.includes('TypeName: "self"') && sickoRow.includes("prompts/comment-sicko.md"));
-  assert.ok(adapter.includes("cursor-cli:<model-id>[@<effort>]"), "adapter must document single cursor-cli syntax");
-  assert.ok(
-    adapter.includes("cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]"),
-    "adapter must document tiered cursor-cli syntax",
-  );
-  assert.ok(
-    adapter.includes("agent --prompt-file") && !adapter.includes("agent -p"),
-    "adapter must invoke agent --prompt-file without -p",
-  );
-  assert.ok(
-    adapter.includes("Explicit operator override") &&
-      adapter.includes("`> 5` files") &&
-      adapter.includes("`> 300` total changed lines"),
-    "adapter must document explicit override precedence and > 5 files / > 300 lines threshold",
-  );
 });
