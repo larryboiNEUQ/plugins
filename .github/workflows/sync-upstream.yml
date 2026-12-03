@@ -69,8 +69,8 @@ jobs:
           node scripts/generate-codex-harness.mjs
           node scripts/generate-devin-harness.mjs
           node scripts/generate-agy-harness.mjs
-          git add -- harness/pi/pstack harness/codex/pstack harness/devin/pstack harness/agy/pstack
-          if ! git diff --cached --quiet -- harness/pi/pstack harness/codex/pstack harness/devin/pstack harness/agy/pstack; then
+          git add -- harness/pi/pstack harness/codex/pstack harness/devin/pstack harness/agy/pstack harness/agy-cursor/pstack
+          if ! git diff --cached --quiet -- harness/pi/pstack harness/codex/pstack harness/devin/pstack harness/agy/pstack harness/agy-cursor/pstack; then
             git commit -m "chore(harness): regenerate Pi, Codex, Devin, and AGY for upstream $UPSTREAM_SHA"
           fi
           node scripts/generate-codex-harness.mjs --check
