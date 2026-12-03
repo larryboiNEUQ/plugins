@@ -392,8 +392,13 @@ test("AGY generation and CC generation do not clobber each other", () => {
 test("real repository generated tree passes --check and agy plugin validate --strict", () => {
   const check = spawnSync(process.execPath, [SCRIPT, "--check"], { cwd: REPO, encoding: "utf8" });
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
-  const agyBin = "/Users/larry/.local/bin/agy";
-  if (existsSync(agyBin)) {
+  const macAgyBin = "/Users/larry/.local/bin/agy";
+  const agyBin = existsSync(macAgyBin)
+    ? macAgyBin
+    : spawnSync("agy", ["--version"], { encoding: "utf8" }).status === 0
+      ? "agy"
+      : null;
+  if (agyBin) {
     const val = spawnSync(agyBin, ["plugin", "validate", join(REPO, "harness/agy/pstack"), "--strict", "--json"], {
       cwd: REPO,
       encoding: "utf8",
@@ -413,6 +418,19 @@ test("real repository generated tree passes --check and agy plugin validate --st
   const sickoRow = adapter.split("\n").find((line) => line.startsWith("| `comment-sicko` |")) ?? "";
   assert.ok(potetoRow.includes('TypeName: "self"') && potetoRow.includes("prompts/poteto-agent.md"));
   assert.ok(sickoRow.includes('TypeName: "research"') && !sickoRow.includes('TypeName: "self"') && sickoRow.includes("prompts/comment-sicko.md"));
-  assert.ok(adapter.includes("cursor-cli:"), "adapter must document cursor-cli: delegation");
-  assert.ok(adapter.includes("`> 5` files") && adapter.includes("`> 300` total changed lines"), "adapter must document > 5 files / > 300 lines threshold");
+  assert.ok(adapter.includes("cursor-cli:<model-id>[@<effort>]"), "adapter must document single cursor-cli syntax");
+  assert.ok(
+    adapter.includes("cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]"),
+    "adapter must document tiered cursor-cli syntax",
+  );
+  assert.ok(
+    adapter.includes("agent --prompt-file") && !adapter.includes("agent -p"),
+    "adapter must invoke agent --prompt-file without -p",
+  );
+  assert.ok(
+    adapter.includes("Explicit operator override") &&
+      adapter.includes("`> 5` files") &&
+      adapter.includes("`> 300` total changed lines"),
+    "adapter must document explicit override precedence and > 5 files / > 300 lines threshold",
+  );
 });

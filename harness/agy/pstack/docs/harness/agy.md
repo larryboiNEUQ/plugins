@@ -48,7 +48,7 @@ Antigravity separates lightweight subagent spawning, exact-slug multi-model orch
 
 1. **`invoke_subagent` (single-family tier routing)**: Accepts `Model` values `"inherit"`, `"flash_lite"`, `"flash"`, or `"pro"`, plus `Workspace` values `"inherit"`, `"share"`, or `"branch"`. It cannot pin an arbitrary cross-vendor model slug. Use `invoke_subagent` with built-in `TypeName: "research"` or `"self"` when the role resolves to `inherit-parent` / `auto`, when running single-family delegates, or when the operator chose single-family execution.
 2. **Native `swarm` (exact model-slug routing across families)**: Call `swarm(action: "models", all: true)` (or `agy models` from the CLI) to inspect live entitled slugs and remaining quotas across Gemini (`gemini-*`), Claude (`claude-*`), and GPT-OSS (`gpt-*`) families. Spawn each explicit model seat with `swarm(action: "add", name: "<seat>", model: "<exact-slug>", workspace: "share" | "branch" | "inherit", brief: "...")`. After collecting results and merging or landing verified changes, call `swarm(action: "kill", name: "<seat>")` to clean up temporary `share` or `branch` workspaces.
-3. **Cursor CLI delegation (`cursor-cli:`)**: When a role or panel seat in `models.md` carries a `cursor-cli:` prefix, dispatch it via `run_command` to the local Cursor CLI (`agent -p`) instead of `invoke_subagent` or `swarm`.
+3. **Cursor CLI delegation (`cursor-cli:`)**: When a role or panel seat in `models.md` carries a `cursor-cli:` prefix, dispatch it via `run_command` to the local Cursor CLI (`agent --prompt-file`) instead of `invoke_subagent` or `swarm`.
 
 ### Cursor CLI delegation (`cursor-cli:`)
 
@@ -56,16 +56,16 @@ Antigravity separates lightweight subagent spawning, exact-slug multi-model orch
   - Single model: `cursor-cli:<model-id>[@<effort>]` (for example `cursor-cli:claude-opus-5-5@medium`, `cursor-cli:gpt-6.2-astra`, `cursor-cli:gpt-6.2-sol`).
   - Size-tiered pair for a single panel seat: `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `cursor-cli:gpt-6.2-astra|gpt-6.2-sol`).
 - **Deterministic size threshold for `<large>|<small>`**:
-  - Pick `<large>` when ANY holds (or the operator explicitly asks for large / `astra`):
-    1. Scoped diff or target touches `> 5` files or `> 300` total changed lines (`insertions + deletions` from `git diff --shortstat`), OR
-    2. Scope spans `>= 2` top-level modules/directories, touches architecture, data model, protocol, concurrency, permissions, or state machine logic, OR runs an `arena` bakeoff.
-  - Pick `<small>` otherwise (`<= 5` files and `<= 300` changed lines in a single module/local fix, or when the operator explicitly asks for small / `sol`).
+  1. **Explicit operator override**: If the operator explicitly asks for `large` / `astra` or `small` / `sol`, use that choice regardless of diff size.
+  2. **Automatic threshold (when no explicit override is given)**:
+     - Pick `<large>` if ANY holds: scoped diff/target touches `> 5` files or `> 300` total changed lines (`insertions + deletions` from `git diff --shortstat`), OR spans `>= 2` top-level modules/directories, touches architecture/data model/protocol/concurrency/permissions/state machine logic, or runs an `arena` bakeoff.
+     - Pick `<small>` otherwise (`<= 5` files and `<= 300` changed lines within a single module/local fix).
   - Measure scope before spawning and state which branch (`large` or `small`) fired and why.
 - **Hard/subtle problems ("难问题")**: Route via `judgment and prose` (or explicit hard-problem escalation) when configured with `cursor-cli:claude-opus-5-5@medium`.
 - **Execution contract via `run_command`**:
-  - Write the prompt to a temporary UTF-8 file (`--prompt-file <path>`) to avoid shell quoting issues.
+  - Write the prompt to a temporary UTF-8 file (`--prompt-file <path>`) to avoid shell quoting issues; `--prompt-file` runs a single-turn prompt directly and must not be combined with `-p` / `--single`.
   - Invoke:
-    `agent -p -m <model-id> [--reasoning-effort <effort>] --output-format plain --no-subagents --no-memory --cwd <dir> --prompt-file <prompt-file>`
+    `agent --prompt-file <prompt-file> -m <model-id> [--reasoning-effort <effort>] --output-format plain --no-subagents --no-memory --cwd <dir>`
   - Read-only roles (`interrogate reviewers`, `arena cross-judge pool`, read-only `judgment and prose`): pass `--permission-mode plan`, prohibit edits in the prompt, and check `git status` afterward.
   - Write-capable roles (e.g. `arena runners`): assign each runner an isolated worktree or output directory via `--cwd` and use `--permission-mode acceptEdits` or `auto` inside that isolated directory only.
   - Preserve exact errors if `agent` fails or is unavailable; ask before substituting.
