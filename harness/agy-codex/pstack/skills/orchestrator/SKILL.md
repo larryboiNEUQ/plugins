@@ -31,7 +31,7 @@ Send a self-contained fact packet (goal, verified paths, constraints, open quest
 
 - Require **falsifiable acceptance predicates** (exact command and expected exit/output) and a **before-change baseline** for bug fixes or performance work.
 - Persist multi-step plans or decision trails to a scratch/plan file so state survives context compaction.
-- Run native AGY targets read-only via `swarm` or `invoke_subagent` (verify `git status` afterward); run `codex-cli:` targets via `codex exec -s read-only` per [Codex CLI routing](../../docs/harness/agy-codex/codex-cli.md).
+- Run native AGY targets read-only via `swarm` or `invoke_subagent` (verify `git status` afterward); run `codex-cli:` targets via `codex exec -s read-only` per [Codex CLI routing](../../docs/harness/agy-codex/codex-cli.md). If `# planning:` is absent, fall back to `judgment and prose` (or the `main session` if unconfigured) with the same requirements.
 - Skip Phase 2 only for trivial 1-2 step tasks and state why.
 
 ### Phase 3 — Orchestration and Execution (`main session` + on-demand subagents)
@@ -39,18 +39,18 @@ Send a self-contained fact packet (goal, verified paths, constraints, open quest
 The `main session` owns the global goal and drives execution.
 
 - **Direct vs. delegated**: Execute single-stream routine edits, local repro, and test runs directly in the `main session` (Phase 4 guarantees review separation). Delegate for parallel disjoint workstreams, worktree isolation, or context-heavy slices.
-- **Isolated writes**: Never let two workers write the same file or shared working tree; isolate parallel writers by disjoint paths or separate worktrees.
+- **Isolated writes**: Assign each file a single writer across all worktrees, and give each parallel writer its own worktree.
 - **Continue vs. spawn fresh**: Reuse an existing worker via `send_message` only on high context overlap (retrying a failure in its checkout/worktree). Spawn fresh on phase changes, new modules, or drifted workers.
-- **Worker brief contract**: Start every delegated kickoff with `Read <poteto-mode-dir>/worker.md before anything else.` Make each brief **self-contained** (goal, exact paths, scope fence, acceptance command) — never pass "based on prior findings". Forbid workers from adding unrequested gates or out-of-scope refactors, and require concise summaries back.
+- **Worker brief contract**: Start every delegated kickoff with `Read <poteto-mode-dir>/worker.md before anything else.` Make each brief **self-contained** (goal, exact paths, scope fence, acceptance command) — never pass "based on prior findings". Forbid unrequested gates, out-of-scope refactors, and irreversible writes (force-push, deploy, delete data); require concise summaries back.
 
 ### Phase 4 — Fresh Independent Review (`interrogate reviewers`)
 
 Before declaring done, send the final artifact (code diff or read-only report) to a **fresh**, read-only reviewer. Never reuse implementation context or rubber-stamp self-reports.
 
-- **`small` tier** (`<= 5` files and `<= 300` changed lines in one top-level module, or routine read-only report): single-seat read-only `<small>` model from `codex-cli:` `<large>|<small>` in `interrogate reviewers` (no worktree).
+- **`small` tier** (`<= 5` files and `<= 300` changed lines in one top-level module, or routine read-only report): single-seat read-only `<small>` model from `codex-cli:` `<large>|<small>` in `interrogate reviewers` (no worktree). If no tiered pair is configured, use the first reviewer seat as a fresh read-only check, or mark `INCONCLUSIVE` if no seat is available.
 - **`large` tier** (`> 5` files, `> 300` changed lines, `>= 2` top-level modules, architecture/data-model/protocol/concurrency/permissions/state-machine changes, high-risk diagnosis, or explicit `/interrogate`): full `interrogate reviewers` panel (isolated worktrees for `/interrogate`).
-- **Evidence bar and blocking boundary**: Act only on findings proven by file/line evidence, diff defect, or repro command. Block only on current-head defects or user-facing bugs; note pre-existing base issues in one line without blocking.
-- **Convergence cap**: Fix valid findings, re-verify, and re-review if substantive logic changed. Cap automatic rework at **2 rounds**; surface unresolved evidence to the operator.
+- **Evidence bar and blocking boundary**: Act only on findings proven by file/line evidence, diff defect, or repro command. Block only on defects introduced or worsened by this work or failures against its acceptance predicates; note unrelated pre-existing base issues in one line without blocking.
+- **Convergence cap**: After every finding-driven fix, re-run verification and obtain fresh review of the updated artifact. Cap automatic rework at **2 rounds**; surface unresolved evidence to the operator.
 
 ## Final reply contract
 
