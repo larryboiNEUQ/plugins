@@ -1,6 +1,6 @@
 # Cursor CLI & Planning Routing (agy-cursor overlay)
 
-This overlay enables optional Cursor CLI (`agent`) model routing and planning delegation for `pstack` in Antigravity (`agy`). Keep the base `harness/agy/pstack` package clean; only `harness/agy-cursor/pstack` includes this file.
+This overlay enables optional Cursor CLI (`agent`) model routing and planning delegation for `pstack` in Antigravity (`agy`).
 
 For coordinator-style four-phase orchestration (research, `# planning:`, execution, fresh independent review), see [/pstack:orchestrator](./skills/orchestrator/SKILL.md).
 

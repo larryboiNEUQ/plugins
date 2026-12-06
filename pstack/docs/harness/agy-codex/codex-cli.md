@@ -1,6 +1,6 @@
 # Codex CLI Routing (agy-codex overlay)
 
-This overlay enables optional Codex CLI (`codex exec`) model routing for `pstack` in Antigravity (`agy`). Keep the base `harness/agy/pstack` package clean; only `harness/agy-codex/pstack` includes this file.
+This overlay enables optional Codex CLI (`codex exec`) model routing for `pstack` in Antigravity (`agy`).
 
 For coordinator-style four-phase orchestration (research, `# planning:`, execution, fresh independent review), see [/pstack:orchestrator](./skills/orchestrator/SKILL.md).
 
@@ -30,9 +30,6 @@ arena cross-judge pool: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
 swarm workers: gemini-4-hydrogen-high
 interrogate reviewers: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
 ```
-
-- Large panel tasks resolve to `gpt-6.2-astra` and small tasks to `gpt-6.2-sol`, relying on `~/.codex/config.toml` default effort (`high`) unless `@<effort>` is explicitly appended.
-- `bug-fix` uses `codex-cli:gpt-6.2-astra`, while `perf-issue` and `hillclimb` use `gemini-4-neon-high` for deeper diagnosis and experiment design.
 
 ## Deterministic size threshold for `<large>|<small>`
 
