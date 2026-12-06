@@ -418,6 +418,36 @@ test("agy-cursor overlay emits separate variant while keeping harness/agy/pstack
   assert.notEqual(generate(root, ["--check"]).status, 0, "missing overlay source while generated tree exists must fail");
 });
 
+test("agy-codex overlay emits separate variant while keeping harness/agy/pstack pure", () => {
+  const root = fixture({
+    beforeEmit: (dir) => {
+      put(dir, "pstack/docs/harness/agy-codex/codex-cli.md", "# Codex CLI overlay\n\nFixture overlay.\n");
+    },
+  });
+  generateOrFail(root);
+
+  assert.ok(!existsSync(join(root, "harness/agy/pstack/docs/harness/agy-codex")));
+  const pureAdapter = read(root, "harness/agy/pstack/docs/harness/agy.md");
+  assert.ok(!pureAdapter.includes("codex-cli"), "pure AGY adapter must not mention codex-cli");
+
+  assert.ok(existsSync(join(root, "harness/agy-codex/pstack/docs/harness/agy-codex/codex-cli.md")));
+  const overlayAdapter = read(root, "harness/agy-codex/pstack/docs/harness/agy.md");
+  assert.ok(overlayAdapter.includes("agy-codex/codex-cli.md"));
+  const overlayManifest = JSON.parse(read(root, "harness/agy-codex/pstack/plugin.json"));
+  assert.equal(overlayManifest.name, "pstack");
+  assert.ok(overlayManifest.description.endsWith("(AGY + Codex CLI edition)"));
+
+  assert.equal(generate(root, ["--check"]).status, 0);
+  put(root, "harness/agy-codex/pstack/docs/harness/agy-codex/extra.md", "drift\n");
+  const driftedSnapshot = sha(join(root, "harness"));
+  const failed = generate(root, ["--check"]);
+  assert.notEqual(failed.status, 0);
+  assert.deepEqual([...sha(join(root, "harness")).entries()].sort(), [...driftedSnapshot.entries()].sort());
+
+  rmSync(join(root, "pstack/docs/harness/agy-codex"), { recursive: true, force: true });
+  assert.notEqual(generate(root, ["--check"]).status, 0, "missing overlay source while generated tree exists must fail");
+});
+
 test("real repository generated tree passes --check and agy plugin validate --strict", () => {
   const check = spawnSync(process.execPath, [SCRIPT, "--check"], { cwd: REPO, encoding: "utf8" });
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
@@ -432,7 +462,7 @@ test("real repository generated tree passes --check and agy plugin validate --st
       readdirSync(join(REPO, "pstack", "skills")).filter(
         (name) => name !== "make-bot-ui" && existsSync(join(REPO, "pstack", "skills", name, "SKILL.md")),
       ).length + 3;
-    for (const relTree of ["harness/agy/pstack", "harness/agy-cursor/pstack"]) {
+    for (const relTree of ["harness/agy/pstack", "harness/agy-cursor/pstack", "harness/agy-codex/pstack"]) {
       const val = spawnSync(agyBin, ["plugin", "validate", join(REPO, relTree), "--strict", "--json"], {
         cwd: REPO,
         encoding: "utf8",
@@ -447,6 +477,7 @@ test("real repository generated tree passes --check and agy plugin validate --st
 
   const pureAdapter = read(REPO, "harness/agy/pstack/docs/harness/agy.md");
   assert.ok(!existsSync(join(REPO, "harness/agy/pstack/docs/harness/agy-cursor")));
+  assert.ok(!existsSync(join(REPO, "harness/agy/pstack/docs/harness/agy-codex")));
   const walkMarkdown = (dir) =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -454,7 +485,10 @@ test("real repository generated tree passes --check and agy plugin validate --st
     });
   for (const mdPath of walkMarkdown(join(REPO, "harness/agy/pstack"))) {
     const body = readFileSync(mdPath, "utf8");
-    assert.ok(!body.includes("cursor-cli:") && !body.includes("# planning:"), `pure tree leaked overlay token in ${mdPath}`);
+    assert.ok(
+      !body.includes("cursor-cli:") && !body.includes("codex-cli:") && !body.includes("# planning:"),
+      `pure tree leaked overlay token in ${mdPath}`,
+    );
   }
   const potetoRow = pureAdapter.split("\n").find((line) => line.startsWith("| `poteto-agent` |")) ?? "";
   const sickoRow = pureAdapter.split("\n").find((line) => line.startsWith("| `comment-sicko` |")) ?? "";
@@ -477,4 +511,23 @@ test("real repository generated tree passes --check and agy plugin validate --st
     assert.ok(cursorDoc.includes(needle), `cursor-cli.md missing ${needle}`);
   }
   assert.ok(!cursorDoc.includes("agent -p"), "cursor-cli.md must not contain `agent -p`");
+
+  const codexAdapter = read(REPO, "harness/agy-codex/pstack/docs/harness/agy.md");
+  assert.ok(codexAdapter.includes("agy-codex/codex-cli.md"));
+  assert.ok(!codexAdapter.includes("harness/agy/pstack"), "overlay adapter must point install/validate docs at harness/agy-codex/pstack");
+  const codexDoc = read(REPO, "harness/agy-codex/pstack/docs/harness/agy-codex/codex-cli.md");
+  for (const needle of [
+    "codex-cli:<model-id>[@<effort>]",
+    "codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]",
+    "# planning: gemini-4-neon-high",
+    "Explicit operator override",
+    "`> 5` files",
+    "`> 300` total changed lines",
+    "codex exec -m <model-id>",
+    "-s read-only",
+    "-s workspace-write",
+    "models_cache.json",
+  ]) {
+    assert.ok(codexDoc.includes(needle), `codex-cli.md missing ${needle}`);
+  }
 });
