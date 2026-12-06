@@ -1,6 +1,6 @@
-# Cursor CLI & Planning Routing (agy-cursor overlay)
+# Cursor CLI Routing (agy-cursor overlay)
 
-This overlay enables optional Cursor CLI (`agent`) model routing and planning delegation for `pstack` in Antigravity (`agy`).
+This overlay enables optional Cursor CLI (`agent`) model routing for `pstack` in Antigravity (`agy`).
 
 For coordinator-style four-phase orchestration (research, `# planning:`, execution, fresh independent review), see [/pstack:orchestrator](./skills/orchestrator/SKILL.md).
 
@@ -41,11 +41,6 @@ Resolve every `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` sea
    - Pick `<small>` otherwise (`<= 5` files and `<= 300` changed lines within a single module/local fix).
 
 Measure scope before spawning and report which branch (`large` or `small`) fired and why.
-
-## Hard problems & planning ("难问题与规划")
-
-- **Hard/subtle problems**: Route via `judgment and prose` when configured with `cursor-cli:claude-opus-5-5@medium`.
-- **Non-trivial planning**: When `# planning:` is set in `models.md`, delegate non-trivial planning (`/architect`, `multi-phase-plan`, `/figure-it-out` workflow design, and explicit planning requests) to the `# planning:` target (`judgment and prose`) with `--permission-mode plan`. Skip for trivial 1-2 file tasks.
 
 ## Execution contract via `run_command`
 
