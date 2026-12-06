@@ -14,11 +14,25 @@ Configure model seats and optional planning targets in `${AGY_PSTACK_CONFIG_DIR:
 
 ## Recommended `models.md` profile
 
-For a personal machine without Cursor CLI:
+For a personal machine without Cursor CLI (`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`):
 
-- **Multi-model review & bakeoff panels** (`interrogate reviewers`, `arena runners`, `arena cross-judge pool`): `gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol` (large tasks -> `gpt-6.2-astra`, small tasks -> `gpt-6.2-sol`; relies on `~/.codex/config.toml` default effort `high` unless `@<effort>` is explicitly appended).
-- **Planning (`# planning:`)**: `# planning: gemini-4-neon-high` (preserved as an optional header line in `models.md`).
-- **`judgment and prose`**: stays on native AGY (for example `claude-opus-5-5-high` or your configured native AGY model).
+```text
+# defaults: 3
+# budget: large (xhigh)
+# planning: gemini-4-neon-high
+feature, refactoring: gemini-4-hydrogen-high
+bug-fix: codex-cli:gpt-6.2-astra
+perf-issue: gemini-4-neon-high
+hillclimb: gemini-4-neon-high
+judgment and prose: claude-opus-5-5-high
+arena runners: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
+arena cross-judge pool: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
+swarm workers: gemini-4-hydrogen-high
+interrogate reviewers: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
+```
+
+- Large panel tasks resolve to `gpt-6.2-astra` and small tasks to `gpt-6.2-sol`, relying on `~/.codex/config.toml` default effort (`high`) unless `@<effort>` is explicitly appended.
+- `bug-fix` uses `codex-cli:gpt-6.2-astra`, while `perf-issue` and `hillclimb` use `gemini-4-neon-high` for deeper diagnosis and experiment design.
 
 ## Deterministic size threshold for `<large>|<small>`
 
@@ -40,7 +54,7 @@ Measure scope before spawning and report which branch (`large` or `small`) fired
   ```
 - Omit `-c model_reasoning_effort="<effort>"` when `@<effort>` is not specified so `~/.codex/config.toml` default effort (`high`) applies.
 - **Read-only roles** (`interrogate reviewers`, `arena cross-judge pool`, read-only planning, read-only `judgment and prose`): pass `-s read-only`, prohibit edits in the prompt, and verify `git status` afterward.
-- **Write-capable roles** (`arena runners`): assign each runner an isolated worktree or output directory via `-C <dir>` and pass `-s workspace-write` (never write into the shared working tree).
+- **Write-capable roles** (`arena runners`, `bug-fix`, or any coding role explicitly set to `codex-cli:`): assign each runner an isolated worktree or output directory via `-C <dir>` and pass `-s workspace-write` (never write into the shared working tree).
 - Preserve exact errors if `codex` fails or is unavailable; ask before substituting.
 
 ## `setup-pstack` validation
