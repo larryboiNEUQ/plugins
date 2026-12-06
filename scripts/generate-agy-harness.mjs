@@ -18,14 +18,16 @@ const OVERLAYS = [
     srcDir: "docs/harness/agy-cursor",
     docRel: "docs/harness/agy-cursor/cursor-cli.md",
     editionLabel: "AGY + Cursor CLI edition",
-    readmeLabel: "Cursor CLI & planning routing",
-    heading: "Cursor CLI & planning routing",
+    readmeLabel: "Cursor CLI routing",
+    heading: "Cursor CLI routing",
     tierLine:
-      "3. **[Cursor CLI & planning routing](agy-cursor/cursor-cli.md)**: When " +
+      "3. **[Cursor CLI routing](agy-cursor/cursor-cli.md)**: When " +
       "`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` contains `cursor-cli:` entries or a " +
-      "`# planning:` header, read [Cursor CLI & planning routing](agy-cursor/cursor-cli.md) before routing roles " +
+      "`# planning:` header, read [Cursor CLI routing](agy-cursor/cursor-cli.md) before routing roles " +
       "or running `/pstack:setup-pstack` (preserve `# planning:` headers and validate `cursor-cli:` model IDs " +
-      "against `agent models`).",
+      "against `agent models`). For coordinator-style four-phase orchestration " +
+      "(research, `# planning:`, execution, fresh independent review), use the bundled " +
+      "[/pstack:orchestrator](../../skills/orchestrator/SKILL.md) entry skill.",
   },
   {
     name: "agy-codex",

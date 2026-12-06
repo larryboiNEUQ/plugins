@@ -392,20 +392,43 @@ test("AGY generation and CC generation do not clobber each other", () => {
 test("agy-cursor overlay emits separate variant while keeping harness/agy/pstack pure", () => {
   const root = fixture({
     beforeEmit: (dir) => {
-      put(dir, "pstack/docs/harness/agy-cursor/cursor-cli.md", "# Cursor CLI overlay\n\nFixture overlay.\n");
+      put(
+        dir,
+        "pstack/docs/harness/agy-cursor/cursor-cli.md",
+        "# Cursor CLI overlay\n\nSee [orchestrator](./skills/orchestrator/SKILL.md).\n",
+      );
+      put(
+        dir,
+        "pstack/docs/harness/agy-cursor/skills/orchestrator/SKILL.md",
+        "---\nname: orchestrator\ndescription: Fixture orchestrator.\ndisable-model-invocation: true\n---\n\n# Orchestrator\n\nSee [cursor](../../cursor-cli.md) and [alpha](../../../../../skills/alpha/SKILL.md).\n",
+      );
     },
   });
   generateOrFail(root);
 
   assert.ok(!existsSync(join(root, "harness/agy/pstack/docs/harness/agy-cursor")));
+  assert.ok(!existsSync(join(root, "harness/agy/pstack/skills/orchestrator")));
   const pureAdapter = read(root, "harness/agy/pstack/docs/harness/agy.md");
   assert.ok(!pureAdapter.includes("cursor-cli"), "pure AGY adapter must not mention cursor-cli");
 
   assert.ok(existsSync(join(root, "harness/agy-cursor/pstack/docs/harness/agy-cursor/cursor-cli.md")));
+  assert.ok(!existsSync(join(root, "harness/agy-cursor/pstack/docs/harness/agy-cursor/skills")));
+  const cursorDoc = read(root, "harness/agy-cursor/pstack/docs/harness/agy-cursor/cursor-cli.md");
+  assert.ok(cursorDoc.includes("../../../skills/orchestrator/SKILL.md"));
+
+  const orchestratorSkill = read(root, "harness/agy-cursor/pstack/skills/orchestrator/SKILL.md");
+  assert.ok(orchestratorSkill.includes(AGY_NOTICE), "orchestrator skill missing AGY_NOTICE");
+  assert.ok(/^disable-model-invocation:\s*true$/m.test(orchestratorSkill.split("---")[1] ?? ""));
+  assert.ok(!/hydrogen/i.test(orchestratorSkill), "orchestrator skill must not hardcode Hydrogen");
+  assert.ok(orchestratorSkill.includes("../../docs/harness/agy-cursor/cursor-cli.md"));
+  assert.ok(orchestratorSkill.includes("../alpha/SKILL.md"));
+
   const overlayAdapter = read(root, "harness/agy-cursor/pstack/docs/harness/agy.md");
   assert.ok(overlayAdapter.includes("agy-cursor/cursor-cli.md"));
+  assert.ok(overlayAdapter.includes("../../skills/orchestrator/SKILL.md"));
   const overlayManifest = JSON.parse(read(root, "harness/agy-cursor/pstack/plugin.json"));
   assert.equal(overlayManifest.name, "pstack");
+  assert.ok(overlayManifest.description.endsWith("(AGY + Cursor CLI edition)"));
 
   assert.equal(generate(root, ["--check"]).status, 0);
   put(root, "harness/agy-cursor/pstack/docs/harness/agy-cursor/extra.md", "drift\n");
@@ -486,7 +509,7 @@ test("real repository generated tree passes --check and agy plugin validate --st
       ).length + 3;
     for (const [relTree, wantSkills] of [
       ["harness/agy/pstack", expectedSkills],
-      ["harness/agy-cursor/pstack", expectedSkills],
+      ["harness/agy-cursor/pstack", expectedSkills + 1],
       ["harness/agy-codex/pstack", expectedSkills + 1],
     ]) {
       const val = spawnSync(agyBin, ["plugin", "validate", join(REPO, relTree), "--strict", "--json"], {
@@ -505,7 +528,6 @@ test("real repository generated tree passes --check and agy plugin validate --st
   assert.ok(!existsSync(join(REPO, "harness/agy/pstack/docs/harness/agy-cursor")));
   assert.ok(!existsSync(join(REPO, "harness/agy/pstack/docs/harness/agy-codex")));
   assert.ok(!existsSync(join(REPO, "harness/agy/pstack/skills/orchestrator")));
-  assert.ok(!existsSync(join(REPO, "harness/agy-cursor/pstack/skills/orchestrator")));
   const walkMarkdown = (dir) =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -525,9 +547,12 @@ test("real repository generated tree passes --check and agy plugin validate --st
 
   const overlayAdapter = read(REPO, "harness/agy-cursor/pstack/docs/harness/agy.md");
   assert.ok(overlayAdapter.includes("agy-cursor/cursor-cli.md"));
+  assert.ok(overlayAdapter.includes("../../skills/orchestrator/SKILL.md"));
   assert.ok(!overlayAdapter.includes("harness/agy/pstack"), "overlay adapter must point install/validate docs at harness/agy-cursor/pstack");
+  assert.ok(!existsSync(join(REPO, "harness/agy-cursor/pstack/docs/harness/agy-cursor/skills")));
   const cursorDoc = read(REPO, "harness/agy-cursor/pstack/docs/harness/agy-cursor/cursor-cli.md");
   for (const needle of [
+    "../../../skills/orchestrator/SKILL.md",
     "cursor-cli:<model-id>[@<effort>]",
     "cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]",
     "# planning:",
@@ -539,6 +564,12 @@ test("real repository generated tree passes --check and agy plugin validate --st
     assert.ok(cursorDoc.includes(needle), `cursor-cli.md missing ${needle}`);
   }
   assert.ok(!cursorDoc.includes("agent -p"), "cursor-cli.md must not contain `agent -p`");
+  const cursorOrchestratorSkill = read(REPO, "harness/agy-cursor/pstack/skills/orchestrator/SKILL.md");
+  assert.ok(cursorOrchestratorSkill.includes(AGY_NOTICE), "cursor orchestrator SKILL.md missing AGY_NOTICE");
+  assert.ok(/^disable-model-invocation:\s*true$/m.test(cursorOrchestratorSkill.split("---")[1] ?? ""));
+  assert.ok(!/hydrogen/i.test(cursorOrchestratorSkill), "cursor orchestrator SKILL.md must not hardcode Hydrogen");
+  assert.ok(cursorOrchestratorSkill.includes("../poteto-mode/SKILL.md"));
+  assert.ok(cursorOrchestratorSkill.includes("../../docs/harness/agy-cursor/cursor-cli.md"));
 
   const codexAdapter = read(REPO, "harness/agy-codex/pstack/docs/harness/agy.md");
   assert.ok(codexAdapter.includes("agy-codex/codex-cli.md"));

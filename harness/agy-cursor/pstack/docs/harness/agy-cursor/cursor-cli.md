@@ -2,6 +2,8 @@
 
 This overlay enables optional Cursor CLI (`agent`) model routing and planning delegation for `pstack` in Antigravity (`agy`). Keep the base `harness/agy/pstack` package clean; only `harness/agy-cursor/pstack` includes this file.
 
+For coordinator-style four-phase orchestration (research, `# planning:`, execution, fresh independent review), see [/pstack:orchestrator](../../../skills/orchestrator/SKILL.md).
+
 ## Syntax in `models.md`
 
 Configure model seats and planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`:
