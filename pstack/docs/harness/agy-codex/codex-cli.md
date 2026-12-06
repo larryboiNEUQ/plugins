@@ -1,10 +1,12 @@
-# Codex CLI & Planning Routing (agy-codex overlay)
+# Codex CLI Routing (agy-codex overlay)
 
-This overlay enables optional Codex CLI (`codex exec`) model routing and planning delegation for `pstack` in Antigravity (`agy`). Keep the base `harness/agy/pstack` package clean; only `harness/agy-codex/pstack` includes this file.
+This overlay enables optional Codex CLI (`codex exec`) model routing for `pstack` in Antigravity (`agy`). Keep the base `harness/agy/pstack` package clean; only `harness/agy-codex/pstack` includes this file.
+
+For coordinator-style four-phase orchestration (research, `# planning:`, execution, fresh independent review), see [/pstack:orchestrator](./skills/orchestrator/SKILL.md).
 
 ## Syntax in `models.md`
 
-Configure model seats and planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`:
+Configure model seats and optional planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`:
 
 - **Single model**: `codex-cli:<model-id>[@<effort>]` (for example `codex-cli:gpt-6.2-astra`, `codex-cli:gpt-6.2-sol`, `codex-cli:gpt-6.2-astra@high`).
 - **Size-tiered pair for a single panel seat**: `codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `codex-cli:gpt-6.2-astra|gpt-6.2-sol`).
@@ -14,8 +16,8 @@ Configure model seats and planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemin
 
 For a personal machine without Cursor CLI:
 
-- **Multi-model review & bakeoff panels** (`interrogate reviewers`, `arena runners`, `arena cross-judge pool`): `gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol` (large tasks → `gpt-6.2-astra`, small tasks → `gpt-6.2-sol`).
-- **Planning (`# planning:`)**: `gemini-4-neon-high` (retaining dedicated `# planning:` routing via native AGY instead of Cursor CLI).
+- **Multi-model review & bakeoff panels** (`interrogate reviewers`, `arena runners`, `arena cross-judge pool`): `gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol` (large tasks -> `gpt-6.2-astra`, small tasks -> `gpt-6.2-sol`; relies on `~/.codex/config.toml` default effort `high` unless `@<effort>` is explicitly appended).
+- **Planning (`# planning:`)**: `# planning: gemini-4-neon-high` (preserved as an optional header line in `models.md`).
 - **`judgment and prose`**: stays on native AGY (for example `claude-opus-5-5-high` or your configured native AGY model).
 
 ## Deterministic size threshold for `<large>|<small>`
@@ -29,20 +31,14 @@ Resolve every `codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` seat
 
 Measure scope before spawning and report which branch (`large` or `small`) fired and why.
 
-## Hard problems & planning ("难问题与规划")
-
-- **Non-trivial planning**: When `# planning:` is set in `models.md`, delegate non-trivial planning (`/architect`, `multi-phase-plan`, `/figure-it-out` workflow design, and explicit planning requests) to the `# planning:` target. Skip for trivial 1-2 file tasks.
-  - When `# planning:` resolves to a native AGY slug (recommended default `gemini-4-neon-high`) or native role key, run it read-only via AGY native `swarm` or `invoke_subagent` (prohibit edits in the brief and verify `git status` afterward).
-  - When `# planning:` resolves to a `codex-cli:` entry, invoke `codex exec` with `-s read-only`.
-- **Hard/subtle problems**: Route via `judgment and prose` (native AGY by default, or `codex-cli:` if explicitly configured).
-
 ## Execution contract via `run_command`
 
 - Write the prompt to a temporary UTF-8 file and pipe it to stdin (`- < <prompt-file>`) to avoid shell quoting issues.
-- Verified CLI flags from `codex exec --help` (`codex-cli 0.167.2`):
+- Verified CLI flags from `codex exec --help`:
   ```sh
   codex exec -m <model-id> [-c model_reasoning_effort="<effort>"] -s <sandbox> --ephemeral --color never -C <dir> [-o <out-file>] - < <prompt-file>
   ```
+- Omit `-c model_reasoning_effort="<effort>"` when `@<effort>` is not specified so `~/.codex/config.toml` default effort (`high`) applies.
 - **Read-only roles** (`interrogate reviewers`, `arena cross-judge pool`, read-only planning, read-only `judgment and prose`): pass `-s read-only`, prohibit edits in the prompt, and verify `git status` afterward.
 - **Write-capable roles** (`arena runners`): assign each runner an isolated worktree or output directory via `-C <dir>` and pass `-s workspace-write` (never write into the shared working tree).
 - Preserve exact errors if `codex` fails or is unavailable; ask before substituting.

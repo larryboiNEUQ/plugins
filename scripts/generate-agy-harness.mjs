@@ -33,14 +33,16 @@ const OVERLAYS = [
     srcDir: "docs/harness/agy-codex",
     docRel: "docs/harness/agy-codex/codex-cli.md",
     editionLabel: "AGY + Codex CLI edition",
-    readmeLabel: "Codex CLI & planning routing",
-    heading: "Codex CLI & planning routing",
+    readmeLabel: "Codex CLI routing",
+    heading: "Codex CLI routing",
     tierLine:
-      "3. **[Codex CLI & planning routing](agy-codex/codex-cli.md)**: When " +
+      "3. **[Codex CLI routing](agy-codex/codex-cli.md)**: When " +
       "`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` contains `codex-cli:` entries or a " +
-      "`# planning:` header, read [Codex CLI & planning routing](agy-codex/codex-cli.md) before routing roles " +
+      "`# planning:` header, read [Codex CLI routing](agy-codex/codex-cli.md) before routing roles " +
       "or running `/pstack:setup-pstack` (preserve `# planning:` headers and validate `codex-cli:` model IDs " +
-      "against `${CODEX_HOME:-~/.codex}/models_cache.json`).",
+      "against `${CODEX_HOME:-~/.codex}/models_cache.json`). For coordinator-style four-phase orchestration " +
+      "(research, `# planning:`, execution, fresh independent review), use the bundled " +
+      "[/pstack:orchestrator](../../skills/orchestrator/SKILL.md) entry skill.",
   },
 ];
 const COMMAND = "node scripts/generate-agy-harness.mjs";
@@ -175,6 +177,13 @@ for (const overlay of OVERLAYS) {
 for (const variant of VARIANTS) if (safeStat(variant.outDir)) walk(variant.outDir);
 
 const skills = readdirSync(SKILLS).filter((name) => existsSync(join(SKILLS, name, "SKILL.md")));
+
+function listOverlaySkills(overlay) {
+  if (!overlay) return [];
+  const dir = join(PSTACK, overlay.srcDir, "skills");
+  if (!safeStat(dir)?.isDirectory()) return [];
+  return readdirSync(dir).filter((name) => existsSync(join(dir, name, "SKILL.md")));
+}
 
 function classify(skill, root = SKILLS, others = skills) {
   const dir = join(root, skill);
@@ -320,6 +329,21 @@ for (const skill of [...skills.filter((name) => !EXCLUDE.has(name)), ...KIT_SKIL
   const root = isKit ? join(KIT, "skills") : SKILLS;
   agyFrontmatter(readFileSync(join(root, skill, "SKILL.md"), "utf8"), `skills/${skill}`, problems, isKit);
 }
+for (const variant of VARIANTS) {
+  if (!variant.overlay) continue;
+  const overlaySkillsDir = join(PSTACK, variant.overlay.srcDir, "skills");
+  for (const skill of listOverlaySkills(variant.overlay)) {
+    const label = `${variant.overlay.srcDir}/skills/${skill}`;
+    const text = readFileSync(join(overlaySkillsDir, skill, "SKILL.md"), "utf8");
+    const frontmatter = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+    const name = frontmatter.match(/^name:(.*)$/m)?.[1].trim().replace(/^(["'])(.*)\1$/, "$2");
+    if (name !== skill) problems.push(`${label}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
+    if (!SKILL_NAME.test(skill) || skill.length > 64) {
+      problems.push(`${label} is not lowercase words joined by hyphens, at most 64 characters`);
+    }
+    agyFrontmatter(text, label, problems, false);
+  }
+}
 for (const agentFile of ["poteto-agent.md", "comment-sicko.md"]) {
   agyAgent(agentFile, problems);
 }
@@ -387,14 +411,26 @@ function buildVariant(variant) {
   for (const path of walk(join(PSTACK, GUIDE))) {
     put(`${GUIDE}/${rel(join(PSTACK, GUIDE), path)}`, rel(ROOT, path));
   }
+  const overlaySkills = listOverlaySkills(variant.overlay);
   if (variant.overlay) {
     put(ADAPTER, `pstack/${ADAPTER}`, {
       bytes: Buffer.from(injectOverlay(readFileSync(join(PSTACK, ADAPTER), "utf8"), variant.overlay)),
       executable: false,
     });
     const overlayExtras = join(PSTACK, variant.overlay.srcDir);
+    const overlaySkillsDir = join(overlayExtras, "skills");
     if (safeStat(overlayExtras)?.isDirectory()) {
-      for (const path of walk(overlayExtras)) put(rel(PSTACK, path), rel(ROOT, path));
+      for (const path of walk(overlayExtras)) {
+        if (path === overlaySkillsDir || path.startsWith(`${overlaySkillsDir}/`) || path.startsWith(`${overlaySkillsDir}\\`)) {
+          continue;
+        }
+        put(rel(PSTACK, path), rel(ROOT, path));
+      }
+    }
+    for (const skill of overlaySkills) {
+      for (const path of walk(join(overlaySkillsDir, skill))) {
+        put(`skills/${skill}/${rel(join(overlaySkillsDir, skill), path)}`, rel(ROOT, path));
+      }
     }
   } else {
     put(ADAPTER, `pstack/${ADAPTER}`);
@@ -431,7 +467,7 @@ function buildVariant(variant) {
     executable: false,
   });
 
-  for (const skill of [...skills.filter((name) => !EXCLUDE.has(name)), ...KIT_SKILLS]) {
+  for (const skill of [...skills.filter((name) => !EXCLUDE.has(name)), ...KIT_SKILLS, ...overlaySkills]) {
     const isKit = KIT_SKILLS.includes(skill);
     const emitted = `skills/${skill}/SKILL.md`;
     const entry = files.get(emitted);
@@ -491,7 +527,7 @@ function buildVariant(variant) {
       }
     }
   }
-  return { variant, rendered, errors, dangling };
+  return { variant, rendered, errors, dangling, overlaySkillsCount: overlaySkills.length };
 }
 
 const built = VARIANTS.map(buildVariant);
@@ -520,13 +556,15 @@ if (process.argv.includes("--check")) {
   if (anyDrifted) process.exit(1);
 } else {
   const noticed = skills.filter((name) => !EXCLUDE.has(name)).length + KIT_SKILLS.length;
-  for (const { variant, rendered } of built) {
+  for (const { variant, rendered, overlaySkillsCount } of built) {
     rmSync(variant.outDir, { recursive: true, force: true });
     for (const [path, { bytes, executable }] of rendered) {
       mkdirSync(dirname(join(variant.outDir, path)), { recursive: true });
       writeFileSync(join(variant.outDir, path), bytes);
       chmodSync(join(variant.outDir, path), executable ? 0o755 : 0o644);
     }
-    console.log(`${variant.outRel}: ${skills.length} skills, ${noticed} SKILL.md files with the adapter line`);
+    console.log(
+      `${variant.outRel}: ${skills.length + overlaySkillsCount} skills, ${noticed + overlaySkillsCount} SKILL.md files with the adapter line`,
+    );
   }
 }

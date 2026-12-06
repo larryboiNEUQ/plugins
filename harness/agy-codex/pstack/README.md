@@ -2,7 +2,7 @@
 
 In Antigravity (AGY), read [the AGY adapter](docs/harness/agy.md) before following this skill. It maps Cursor tools, paths, two-tier subagent/swarm delegation, and unsupported features to this host.
 
-This is the generated native Antigravity (AGY) plugin edition of pstack. Use /pstack:poteto-mode and /pstack:setup-pstack. Install the complete directory from harness/agy-codex/pstack into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin in ${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md. Includes the [Codex CLI & planning routing](docs/harness/agy-codex/codex-cli.md) overlay.
+This is the generated native Antigravity (AGY) plugin edition of pstack. Use /pstack:poteto-mode and /pstack:setup-pstack. Install the complete directory from harness/agy-codex/pstack into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin in ${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md. Includes the [Codex CLI routing](docs/harness/agy-codex/codex-cli.md) overlay.
 
 i'm [poteto](https://x.com/poteto). i'm not a president or ceo, but i've worked with millions of lines of code at Meta, Netflix, and Cursor. i'm also on the react core team where i help build and maintain react compiler.
 

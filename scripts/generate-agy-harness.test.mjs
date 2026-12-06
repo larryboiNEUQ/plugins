@@ -421,18 +421,40 @@ test("agy-cursor overlay emits separate variant while keeping harness/agy/pstack
 test("agy-codex overlay emits separate variant while keeping harness/agy/pstack pure", () => {
   const root = fixture({
     beforeEmit: (dir) => {
-      put(dir, "pstack/docs/harness/agy-codex/codex-cli.md", "# Codex CLI overlay\n\nFixture overlay.\n");
+      put(
+        dir,
+        "pstack/docs/harness/agy-codex/codex-cli.md",
+        "# Codex CLI Routing (agy-codex overlay)\n\nSee [orchestrator](./skills/orchestrator/SKILL.md).\n",
+      );
+      put(
+        dir,
+        "pstack/docs/harness/agy-codex/skills/orchestrator/SKILL.md",
+        "---\nname: orchestrator\ndescription: Fixture orchestrator.\ndisable-model-invocation: true\n---\n\n# Orchestrator\n\nSee [codex](../../codex-cli.md) and [alpha](../../../../../skills/alpha/SKILL.md).\n",
+      );
     },
   });
   generateOrFail(root);
 
   assert.ok(!existsSync(join(root, "harness/agy/pstack/docs/harness/agy-codex")));
+  assert.ok(!existsSync(join(root, "harness/agy/pstack/skills/orchestrator")));
   const pureAdapter = read(root, "harness/agy/pstack/docs/harness/agy.md");
   assert.ok(!pureAdapter.includes("codex-cli"), "pure AGY adapter must not mention codex-cli");
 
   assert.ok(existsSync(join(root, "harness/agy-codex/pstack/docs/harness/agy-codex/codex-cli.md")));
+  assert.ok(!existsSync(join(root, "harness/agy-codex/pstack/docs/harness/agy-codex/skills")));
+  const codexDoc = read(root, "harness/agy-codex/pstack/docs/harness/agy-codex/codex-cli.md");
+  assert.ok(codexDoc.includes("../../../skills/orchestrator/SKILL.md"));
+
+  const orchestratorSkill = read(root, "harness/agy-codex/pstack/skills/orchestrator/SKILL.md");
+  assert.ok(orchestratorSkill.includes(AGY_NOTICE), "orchestrator skill missing AGY_NOTICE");
+  assert.ok(/^disable-model-invocation:\s*true$/m.test(orchestratorSkill.split("---")[1] ?? ""));
+  assert.ok(!/hydrogen/i.test(orchestratorSkill), "orchestrator skill must not hardcode Hydrogen");
+  assert.ok(orchestratorSkill.includes("../../docs/harness/agy-codex/codex-cli.md"));
+  assert.ok(orchestratorSkill.includes("../alpha/SKILL.md"));
+
   const overlayAdapter = read(root, "harness/agy-codex/pstack/docs/harness/agy.md");
   assert.ok(overlayAdapter.includes("agy-codex/codex-cli.md"));
+  assert.ok(overlayAdapter.includes("../../skills/orchestrator/SKILL.md"));
   const overlayManifest = JSON.parse(read(root, "harness/agy-codex/pstack/plugin.json"));
   assert.equal(overlayManifest.name, "pstack");
   assert.ok(overlayManifest.description.endsWith("(AGY + Codex CLI edition)"));
@@ -462,14 +484,18 @@ test("real repository generated tree passes --check and agy plugin validate --st
       readdirSync(join(REPO, "pstack", "skills")).filter(
         (name) => name !== "make-bot-ui" && existsSync(join(REPO, "pstack", "skills", name, "SKILL.md")),
       ).length + 3;
-    for (const relTree of ["harness/agy/pstack", "harness/agy-cursor/pstack", "harness/agy-codex/pstack"]) {
+    for (const [relTree, wantSkills] of [
+      ["harness/agy/pstack", expectedSkills],
+      ["harness/agy-cursor/pstack", expectedSkills],
+      ["harness/agy-codex/pstack", expectedSkills + 1],
+    ]) {
       const val = spawnSync(agyBin, ["plugin", "validate", join(REPO, relTree), "--strict", "--json"], {
         cwd: REPO,
         encoding: "utf8",
       });
       assert.equal(val.status, 0, `${relTree}: ${val.stdout}${val.stderr}`);
       const parsed = JSON.parse(val.stdout);
-      assert.equal(parsed.components.skills, expectedSkills, relTree);
+      assert.equal(parsed.components.skills, wantSkills, relTree);
       assert.equal(parsed.components.agents ?? 0, 0, relTree);
       assert.deepEqual(parsed.findings, [], relTree);
     }
@@ -478,6 +504,8 @@ test("real repository generated tree passes --check and agy plugin validate --st
   const pureAdapter = read(REPO, "harness/agy/pstack/docs/harness/agy.md");
   assert.ok(!existsSync(join(REPO, "harness/agy/pstack/docs/harness/agy-cursor")));
   assert.ok(!existsSync(join(REPO, "harness/agy/pstack/docs/harness/agy-codex")));
+  assert.ok(!existsSync(join(REPO, "harness/agy/pstack/skills/orchestrator")));
+  assert.ok(!existsSync(join(REPO, "harness/agy-cursor/pstack/skills/orchestrator")));
   const walkMarkdown = (dir) =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -514,9 +542,13 @@ test("real repository generated tree passes --check and agy plugin validate --st
 
   const codexAdapter = read(REPO, "harness/agy-codex/pstack/docs/harness/agy.md");
   assert.ok(codexAdapter.includes("agy-codex/codex-cli.md"));
+  assert.ok(codexAdapter.includes("../../skills/orchestrator/SKILL.md"));
   assert.ok(!codexAdapter.includes("harness/agy/pstack"), "overlay adapter must point install/validate docs at harness/agy-codex/pstack");
+  assert.ok(!existsSync(join(REPO, "harness/agy-codex/pstack/docs/harness/agy-codex/skills")));
   const codexDoc = read(REPO, "harness/agy-codex/pstack/docs/harness/agy-codex/codex-cli.md");
   for (const needle of [
+    "# Codex CLI Routing (agy-codex overlay)",
+    "../../../skills/orchestrator/SKILL.md",
     "codex-cli:<model-id>[@<effort>]",
     "codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]",
     "# planning: gemini-4-neon-high",
@@ -530,4 +562,10 @@ test("real repository generated tree passes --check and agy plugin validate --st
   ]) {
     assert.ok(codexDoc.includes(needle), `codex-cli.md missing ${needle}`);
   }
+  const orchestratorSkill = read(REPO, "harness/agy-codex/pstack/skills/orchestrator/SKILL.md");
+  assert.ok(orchestratorSkill.includes(AGY_NOTICE), "orchestrator SKILL.md missing AGY_NOTICE");
+  assert.ok(/^disable-model-invocation:\s*true$/m.test(orchestratorSkill.split("---")[1] ?? ""));
+  assert.ok(!/hydrogen/i.test(orchestratorSkill), "orchestrator SKILL.md must not hardcode Hydrogen");
+  assert.ok(orchestratorSkill.includes("../poteto-mode/SKILL.md"));
+  assert.ok(orchestratorSkill.includes("../../docs/harness/agy-codex/codex-cli.md"));
 });
