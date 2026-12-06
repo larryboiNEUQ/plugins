@@ -10,7 +10,7 @@ Configure model seats and planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemin
 
 - **Single model**: `cursor-cli:<model-id>[@<effort>]` (for example `cursor-cli:claude-opus-5-5@medium`, `cursor-cli:gpt-6.2-astra`, `cursor-cli:gpt-6.2-sol`).
 - **Size-tiered pair for a single panel seat**: `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `cursor-cli:gpt-6.2-astra|gpt-6.2-sol`).
-- **Optional planning header**: `# planning: judgment and prose` (or an explicit seat/slug).
+- **Optional planning header**: `# planning: cursor-cli:claude-opus-5-5@medium` (or another explicit AGY slug or `cursor-cli:` entry).
 
 ## Recommended `models.md` profile
 
@@ -19,7 +19,7 @@ For a workstation with Cursor CLI (`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/ps
 ```text
 # defaults: 3
 # budget: large (xhigh)
-# planning: judgment and prose
+# planning: cursor-cli:claude-opus-5-5@medium
 feature, refactoring: gemini-4-hydrogen-high
 bug-fix: cursor-cli:gpt-6.2-astra
 perf-issue: gemini-4-neon-high
