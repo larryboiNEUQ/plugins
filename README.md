@@ -115,6 +115,8 @@ After source changes, run `node scripts/generate-codex-harness.mjs`; use `--chec
 | `zoho-books` | [Zoho Books](third_party/zoho-books/) | Cursor | Integrations | Work with contacts, invoices, estimates, and items in Zoho Books. |
 | `business-central` | [Microsoft Dynamics 365 Business Central](third_party/business-central/) | Cursor | Integrations | Work with customers, vendors, items, sales and purchase documents, and the general ledger in Business Central. |
 | `sap-s4hana-cloud` | [SAP S/4HANA Cloud](third_party/sap-s4hana-cloud/) | Cursor | Integrations | Work with business partners, products, sales and purchase orders, supplier invoices, and journal entry items in SAP S/4HANA Cloud. |
+| `dynamics-365-sales` | [Microsoft Dynamics 365 Sales](third_party/dynamics-365-sales/) | Cursor | Integrations | Work with accounts, contacts, leads, opportunities, cases, and activities in Dynamics 365 Sales. |
+| `oracle-fusion-cloud-erp` | [Oracle Fusion Cloud ERP](third_party/oracle-fusion-cloud-erp/) | Cursor | Integrations | Work with payables, receivables, general ledger, cash management, expenses, and tax in Oracle Fusion Cloud Financials. |
 | `square` | [Square](third_party/square/) | Cursor | Integrations | Work with payments, orders, catalog, customers, and invoices. |
 | `tailscale` | [Tailscale](third_party/tailscale/) | Cursor | Integrations | Let Grok Bot reach MCP servers on your private Tailscale network: connect your own tailnet, or your team's company tailnets turned on by a team admin, with each member using their own device. |
 | `highlevel` | [HighLevel](third_party/highlevel/) | Cursor | Integrations | Work with contacts, conversations, opportunities, calendars, and payments. |
@@ -156,7 +158,7 @@ After source changes, run `node scripts/generate-codex-harness.mjs`; use `--chec
 | `hq` | [HQ](third_party/hq/) | Cursor | Integrations | Read and capture company knowledge, projects, policies, files, and skills, message teammates and bots, and call governed integrations in HQ by Indigo. |
 | `createos` | [CreateOS](third_party/createos/) | Cursor | Integrations | Deploy and manage projects, environments, deployments, domains, logs, cron jobs, security scans, templates, and sandboxes on NodeOps CreateOS. |
 | `fiscal-ai` | [Fiscal.ai](third_party/fiscal-ai/) | Cursor | Integrations | Pull source-linked financials, filings, ratios, prices, segments, KPIs, ownership, fund letters, and news from Fiscal.ai. |
-| `lmty` | [LMTY](third_party/lmty/) | Cursor | Integrations | Read tracked competitors, competitive intelligence reports, change logs, evidence, social mentions, and market feeds for your products, and browse LMTY's public Markets, event timelines, and company, product, and person profiles. |
+| `lmty` | [LMTY](third_party/lmty/) | Cursor | Integrations | Read tracked competitors, competitive intelligence reports, change logs, evidence, social mentions, and market feeds for your products, and browse LMTY's public company, product, and person profiles, with their event calendars and connections. |
 | `sabre-developer-hub` | [Sabre Developer Hub](third_party/sabre-developer-hub/) | Cursor | Integrations | Search and read Sabre Developer Hub documentation, OpenAPI specs, and Sabre-published agent skills for travel APIs, SDKs, and product collections. |
 | `freshbooks` | [FreshBooks](third_party/freshbooks/) | Cursor | Finance and Legal | Manage invoices, clients, expenses, bills, time tracking, and accounting reports. |
 | `campfire` | [Campfire](third_party/campfire/) | Cursor | Finance and Legal | Pull financial statements, ledgers, AR/AP, revenue recognition, and close status, and ask Ember about your books. |
@@ -167,87 +169,138 @@ After source changes, run `node scripts/generate-codex-harness.mjs`; use `--chec
 | `reddit` | [Reddit](third_party/reddit/) | Cursor | Integrations | Search and read Reddit posts, comments, communities, and profiles. |
 | `lemlist` | [lemlist](third_party/lemlist/) | Cursor | Integrations | Create multichannel outreach campaigns, build and preview sequences, add and enrich leads, manage CRM contacts, work inbox replies, read campaign stats, and check deliverability and DNS health in lemlist. |
 | `apero` | [Apero](third_party/apero/) | Cursor | Integrations | Connect agents to Apero, the restaurant reservation platform built for Québec, through Apero's official MCP server. |
-| `bill` | [BILL](third_party/bill/) | Cursor | Finance and Legal | Work with bills, vendors, invoices, customers, and payments in BILL. |
+| `bill` | [BILL](third_party/bill/) | Cursor | Finance and Legal | Connect BILL to Grok for instant visibility into your company’s payables, receivables, and spend. Search bills, payments, invoices, and card transactions, and summarize what’s due, outstanding, or trending. Access is read-only and runs as each signed-in user: same data, same access, same permissions as BILL itself. |
 | `publer` | [Publer](third_party/publer/) | Cursor | Integrations | Create, schedule, and publish social media posts, manage drafts, ideas, labels, and media, and review analytics and competitor performance in Publer. |
 | `artlist` | [Artlist](third_party/artlist/) | Artlist | Integrations | Generate images, videos, music, and voice-overs with AI, and find licensed music and sound effects in the Artlist catalog. |
 | `capital-one-shopping` | [Capital One Shopping](third_party/capital-one-shopping/) | Cursor | Integrations | Check Capital One Shopping Rewards rates and coupon codes for online stores, compare rewards across retailers, browse featured deals, and view your rewards balance and shopping trip status (US only). |
 | `scalable-capital` | [Scalable Capital](third_party/scalable-capital/) | Cursor | Integrations | View your Scalable Capital portfolios, holdings, cash, savings, and market data, manage watchlists, alerts, and groups, and preview or place trades and savings plans. |
 | `orion-sleep` | [Orion Sleep](third_party/orion-sleep/) | Cursor | Integrations | Control your Orion Sleep System temperature, schedule, and settings. Set yourself away, add a guest, and even read your sleep insights. |
 | `webex` | [Webex](third_party/webex/) | Cursor | Integrations | Search and manage Webex meetings, summaries, transcripts, messages, files, call insights, and Vidcast videos through Cisco's Webex Suite MCP server. |
-| `esky` | [eSky](third_party/esky/) | Cursor | Integrations | Get travel information from eSky, the online travel agency, such as the destination countries eSky covers. |
-| `newegg` | [Newegg](third_party/newegg/) | Cursor | Integrations | Browse Newegg deals on computer hardware and electronics, with item names, images, and prices. |
+| `esky` | [eSky](third_party/esky/) | Cursor | Integrations | List eSky destination countries and search and compare flight-and-hotel holiday packages, with prices, hotel details, and booking links. |
+| `newegg` | [Newegg](third_party/newegg/) | Cursor | Integrations | Search Newegg products and deals on computer hardware and electronics, compare prices and ratings, and read product details before buying on newegg.com. |
 | `vonage` | [Vonage](third_party/vonage/) | Cursor | Integrations | Search the Vonage developer docs and get API references, SDK details, code samples, tutorials, and troubleshooting help for Vonage APIs. |
 | `wego` | [Wego](third_party/wego/) | Cursor | Integrations | Search and compare live flights and hotels on Wego, find airports and cities, look up public holidays, and get checkout links to book. |
-| `binance` | [Binance](third_party/binance/) | Cursor | Integrations | Read live Binance market data, such as futures price tickers. |
-| `glassnode` | [Glassnode](third_party/glassnode/) | Cursor | Integrations | Look up the crypto assets Glassnode covers and its on-chain and market data for Bitcoin, Ethereum, and more. |
-| `seatgeek` | [SeatGeek](third_party/seatgeek/) | Cursor | Integrations | Search SeatGeek for concerts, sports, and other live events, with dates, venues, and starting ticket prices. |
-| `luxury-escapes` | [Luxury Escapes](third_party/luxury-escapes/) | Cursor | Integrations | Search Luxury Escapes hotel offers by name, with guest ratings and links to the offer on Luxury Escapes. |
+| `binance` | [Binance](third_party/binance/) | Cursor | Integrations | Read live Binance market data with no sign-in, including USDⓈ-M futures prices, price tickers, order books, candlesticks, and funding rates. |
+| `glassnode` | [Glassnode](third_party/glassnode/) | Cursor | Integrations | Look up the crypto assets and metrics Glassnode covers, read metric metadata, and fetch on-chain and market metrics for one or many assets. |
+| `seatgeek` | [SeatGeek](third_party/seatgeek/) | Cursor | Integrations | Search SeatGeek for concerts, sports, theater, and other live events, browse dates, venues, and starting prices, and see ticket listings by section and row. |
+| `luxury-escapes` | [Luxury Escapes](third_party/luxury-escapes/) | Cursor | Integrations | Search Luxury Escapes hotel offers, compare pricing, ratings, and included amenities, and get links to book each offer on Luxury Escapes. |
 | `wolfram` | [Wolfram](third_party/wolfram/) | Cursor | Integrations | Get computed answers from Wolfram\|Alpha, run Wolfram Language code, and search Wolfram documentation. |
-| `dewa` | [DEWA](third_party/dewa/) | Cursor | Integrations | Read the latest news from Dubai Electricity and Water Authority (DEWA). |
+| `dewa` | [DEWA](third_party/dewa/) | Cursor | Integrations | Check DEWA bill balances, browse DEWA services, find EV chargers and Customer Happiness Centers, get support options, and read news from Dubai Electricity and Water Authority. |
 | `morpho` | [Morpho](third_party/morpho/) | Cursor | Integrations | Read live Morpho vault, market, position, and docs data, and prepare unsigned transactions for your own wallet to sign. Never signs or sends. |
 | `redocly` | [Redocly](third_party/redocly/) | Cursor | Integrations | Write, lint, and document APIs with Redocly. Skills for Redocly CLI, lint rules, and Redocly docs projects, plus live search across the Redocly docs. |
-| `airtasker` | [Airtasker](third_party/airtasker/) | Cursor | Integrations | Browse the Airtasker marketplace, post tasks, and accept offers. |
-| `tactiq` | [Tactiq](third_party/tactiq/) | Cursor | Integrations | Search your Tactiq meetings and read their summaries, action items, and transcripts. |
-| `phrase` | [Phrase](third_party/phrase/) | Cursor | Integrations | Work with the Phrase language platform for translation, terminology, and quality checks. |
-| `stack-overflow` | [Stack Overflow](third_party/stack-overflow/) | Cursor | Integrations | Search trusted answers and knowledge from your company's Stack Overflow Internal site. |
-| `alchemy` | [Alchemy](third_party/alchemy/) | Cursor | Integrations | Read token prices, NFTs, transfers, and other blockchain data across 100+ chains, and manage your Alchemy apps. |
-| `expo` | [Expo](third_party/expo/) | Cursor | Integrations | Develop, verify, deploy, and monitor mobile apps with Expo and React Native. |
-| `canny` | [Canny](third_party/canny/) | Cursor | Integrations | See what customers ask for in Canny, what each request is worth, and what to build next. |
-| `assemblyai` | [AssemblyAI](third_party/assemblyai/) | Cursor | Integrations | Transcribe audio and video, identify speakers, and summarize, translate, or redact transcripts with AssemblyAI. |
-| `quantum-metric` | [Quantum Metric](third_party/quantum-metric/) | Cursor | Integrations | Analyze funnels, errors, friction, and session replays in Quantum Metric to fix digital experience issues. |
-| `taskade` | [Taskade](third_party/taskade/) | Cursor | Integrations | Work with your Taskade projects, tasks, AI agents, automations, and Taskade Genesis apps. |
-| `axiom` | [Axiom](third_party/axiom/) | Cursor | Integrations | Search logs, query metrics, follow traces, and build dashboards and alerts in Axiom. |
-| `plivo` | [Plivo](third_party/plivo/) | Cursor | Integrations | Send SMS and WhatsApp messages, make calls, and manage phone numbers on your Plivo account. |
-| `pinata` | [Pinata](third_party/pinata/) | Cursor | Integrations | Upload, share, and manage files on Pinata. |
-| `artificial-analysis` | [Artificial Analysis](third_party/artificial-analysis/) | Cursor | Integrations | Compare AI models and API providers on intelligence, price, speed, and latency with Artificial Analysis benchmarks. |
-| `magic-hour` | [Magic Hour](third_party/magic-hour/) | Cursor | Integrations | Create and edit images and video with Magic Hour, such as text-to-image, image-to-video, face swap, and lip sync. |
-| `pixverse` | [PixVerse](third_party/pixverse/) | Cursor | Integrations | Create and edit videos and images with PixVerse through conversation. |
-| `ipinfo` | [IPinfo](third_party/ipinfo/) | Cursor | Integrations | Look up IP address geolocation, network ownership, and VPN, proxy, and Tor detection with IPinfo. |
-| `deliverect` | [Deliverect](third_party/deliverect/) | Cursor | Integrations | Ask about your restaurant's sales, orders, menus, and opening hours across locations and channels in Deliverect. |
-| `paperform` | [Paperform](third_party/paperform/) | Cursor | Integrations | Create Paperform forms that take payments, bookings, and signatures, and analyze the results. |
-| `raindrop` | [Raindrop.io](third_party/raindrop/) | Cursor | Integrations | Search, save, and organize your bookmarks in Raindrop.io. |
-| `rocketreach` | [RocketReach](third_party/rocketreach/) | Cursor | Integrations | Find people and companies, get verified emails and phone numbers, and enrich accounts with RocketReach. |
-| `pollo` | [Pollo AI](third_party/pollo/) | Cursor | Integrations | Generate and edit images and video with leading models through one Pollo AI sign-in, with credit estimates. |
-| `tolstoy` | [Tolstoy](third_party/tolstoy/) | Cursor | Integrations | Create images and videos from your store's products, manage your media library, and read store analytics with Tolstoy. |
-| `fish-audio` | [Fish Audio](third_party/fish-audio/) | Cursor | Integrations | Generate lifelike speech, clone voices, and transcribe audio with Fish Audio. |
-| `gleap` | [Gleap](third_party/gleap/) | Cursor | Integrations | Triage Gleap support tickets, reply to customers, manage contacts and CRM pipelines, and write help center articles. |
-| `shipbook` | [Shipbook](third_party/shipbook/) | Cursor | Integrations | Investigate app issues with Shipbook's classified errors and log search. |
-| `process-street` | [Process Street](third_party/process-street/) | Cursor | Integrations | Work with Process Street workflows, workflow runs, tasks, users, and data sets. |
-| `oobit` | [Oobit](third_party/oobit/) | Cursor | Integrations | Pay online with single-use Oobit virtual cards, confirming each purchase in chat. |
-| `tomba` | [Tomba](third_party/tomba/) | Cursor | Integrations | Find, verify, and enrich B2B email contacts with Tomba. |
-| `fair-value-calculator` | [Fair Value Calculator](third_party/fair-value-calculator/) | Cursor | Integrations | Look up fair value, quality scores, and buy rules for 40,000+ stocks, screen them, and check your portfolio. |
-| `emailit` | [Emailit](third_party/emailit/) | Cursor | Integrations | Send email, verify domains, and manage campaigns and webhooks in Emailit. |
-| `formaloo` | [Formaloo](third_party/formaloo/) | Cursor | Integrations | Build and manage Formaloo forms, submissions, apps, and integrations. |
-| `templated` | [Templated](third_party/templated/) | Cursor | Integrations | Render images, PDFs, and MP4 videos from your Templated templates. |
-| `redirhub` | [RedirHub](third_party/redirhub/) | Cursor | Integrations | Set up domain redirects, branded short links, and dynamic QR codes, and fix domain DNS with RedirHub. |
-| `convirza` | [Convirza](third_party/convirza/) | Cursor | Integrations | Work with Convirza call tracking, conversation analytics, phone numbers, SMS outreach, and AI voice agent reviews. |
-| `leadspicker` | [Leadspicker](third_party/leadspicker/) | Cursor | Integrations | Find B2B prospects in Leadspicker, build prospect lists, and draft outreach sequences without sending them. |
-| `jepto` | [Jepto](third_party/jepto/) | Cursor | Integrations | Ask about live Google Ads, GA4, Search Console, Meta Ads, and Google Business Profile data for your Jepto clients. |
-| `shortsintel` | [ShortsIntel](third_party/shortsintel/) | Cursor | Integrations | Research short-form video and ads on TikTok, Instagram Reels, YouTube Shorts, and Facebook with ShortsIntel. |
-| `italic` | [Italic](third_party/italic/) | Cursor | Integrations | Search, recap, and save your Italic voice notes, and review what your workflows drafted. |
-| `evaboot` | [Evaboot](third_party/evaboot/) | Cursor | Integrations | Build LinkedIn Sales Navigator searches, export leads, find and verify emails, and push results to your CRM with Evaboot. |
-| `windsor-ai` | [Windsor.ai](third_party/windsor-ai/) | Cursor | Integrations | Report on and manage Google, Meta, TikTok, LinkedIn, and Microsoft ads and Instagram through Windsor.ai. |
-| `adplug` | [AdPlug](third_party/adplug/) | Cursor | Integrations | Check Google, LinkedIn, Microsoft, and Meta ad campaigns, flag what needs attention, and make changes you approve with AdPlug. |
-| `the-drive-ai` | [The Drive AI](third_party/the-drive-ai/) | Cursor | Integrations | Find, read, and reorganize files across Google Drive, OneDrive, SharePoint, and Dropbox, with changes previewed and undoable. |
-| `easypdf` | [easyPDF](third_party/easypdf/) | Cursor | Integrations | Edit, compress, merge, split, translate, and convert PDF files with easyPDF. |
-| `keboola` | [Keboola](third_party/keboola/) | Cursor | Integrations | Explore and query your Keboola projects, build SQL transformations and flows, and debug failed jobs. |
-| `phare` | [Phare](third_party/phare/) | Cursor | Integrations | Check and manage your Phare uptime monitors, incidents, maintenance windows, and status pages. |
-| `grain` | [Grain](third_party/grain/) | Cursor | Integrations | Search your Grain meeting recordings and transcripts for cited answers, follow-ups, and meeting prep. |
-| `facturadirecta` | [FacturaDirecta](third_party/facturadirecta/) | Cursor | Integrations | Manage invoicing and accounting for freelancers and small businesses in Spain in your FacturaDirecta account. |
-| `ambrook` | [Ambrook](third_party/ambrook/) | Cursor | Integrations | Read your Ambrook transactions, invoices, bills, and financial reports. |
-| `insertchat` | [InsertChat](third_party/insertchat/) | Cursor | Integrations | Review the calls and chats your InsertChat AI receptionist and chatbot handled, look up leads, and train your assistant. |
-| `zarla` | [Zarla](third_party/zarla/) | Cursor | Integrations | Build, edit, and publish websites hosted by Zarla. |
-| `dadan` | [Dadan](third_party/dadan/) | Cursor | Integrations | Record, edit, transcribe, translate, and share videos with Dadan. |
-| `contextqa` | [ContextQA](third_party/contextqa/) | Cursor | Integrations | Author, run, and debug ContextQA test cases. |
-| `subbly` | [Subbly](third_party/subbly/) | Cursor | Integrations | Manage products, subscriptions, customers, orders, and coupons in your Subbly store. |
-| `mailslurp` | [MailSlurp](third_party/mailslurp/) | Cursor | Integrations | Send, receive, and test email and SMS with MailSlurp. |
-| `buzzfy` | [Buzzfy](third_party/buzzfy/) | Cursor | Integrations | Audit your Instagram account, find what goes viral in your niche, answer comments and DMs, and schedule posts with Buzzfy. |
-| `signal-house` | [Signal House](third_party/signal-house/) | Cursor | Integrations | Send and track business SMS and MMS, manage phone numbers, and register 10DLC brands and campaigns in Signal House. |
-| `linqsender` | [LinqSender](third_party/linqsender/) | Cursor | Integrations | Check your LinqSender LinkedIn campaigns, read results and replies, and prepare new campaigns. |
-| `submagic` | [Submagic](third_party/submagic/) | Cursor | Integrations | Edit videos with Submagic's AI editor, add captions, cut short clips, and publish to your socials. |
-| `creative-claw` | [Creative Claw](third_party/creative-claw/) | Cursor | Integrations | Generate and edit on-brand images, videos, speech, and branded graphics with Creative Claw. |
-| `paidsync` | [PaidSync.ai](third_party/paidsync/) | Cursor | Integrations | Manage your Google, Meta, LinkedIn, and TikTok ads with the PaidSync.ai agent. |
-| `dealmachine` | [DealMachine](third_party/dealmachine/) | Cursor | Integrations | Search properties, research owners, and build real estate lead lists with DealMachine. |
+| `airtasker` | [Airtasker](third_party/airtasker/) | Cursor | Integrations | Browse and post Airtasker tasks, review the offers on your tasks, hire a Tasker by accepting an offer, and look up user profiles. |
+| `tactiq` | [Tactiq](third_party/tactiq/) | Cursor | Integrations | Search your Tactiq meetings and read their details, summaries, action items, AI artifacts, transcripts, and transcript excerpts. |
+| `phrase` | [Phrase](third_party/phrase/) | Cursor | Integrations | Read, search, and update Phrase Strings, TMS, Language AI, Quality Evaluator, style guides, and Connectors data, and look up Phrase guides and knowledge base articles in Phrase. |
+| `stack-overflow` | [Stack Overflow](third_party/stack-overflow/) | Cursor | Integrations | Search your company's Stack Overflow Internal knowledge base and read the full answers, with links back to each source. |
+| `alchemy` | [Alchemy](third_party/alchemy/) | Cursor | Integrations | Read balances, prices, NFTs, transfers, and other on-chain data across 100+ chains, simulate and trace transactions, and manage apps and gas policies with Alchemy. |
+| `canny` | [Canny](third_party/canny/) | Cursor | Integrations | Search, create, and organize ideas and insights, see the revenue behind each request, manage companies, users, and the public portal, and write changelog entries in Canny. |
+| `assemblyai` | [AssemblyAI](third_party/assemblyai/) | Cursor | Integrations | Transcribe audio and video, label speakers, translate and summarize transcripts, pull out action items, and redact PII with AssemblyAI. |
+| `quantum-metric` | [Quantum Metric](third_party/quantum-metric/) | Cursor | Integrations | Run analytics queries, funnels, and dashboard cards, analyze drop-off, and summarize sessions and replays in Quantum Metric. |
+| `taskade` | [Taskade](third_party/taskade/) | Cursor | Integrations | Manage projects, tasks, AI agents, and automations, edit and build Taskade Genesis apps, and copy App Kits in Taskade. |
+| `axiom` | [Axiom](third_party/axiom/) | Cursor | Integrations | Query logs, traces, and metrics, explore service maps, and create and manage dashboards, monitors, and notifiers in Axiom. |
+| `plivo` | [Plivo](third_party/plivo/) | Cursor | Integrations | Send SMS, make calls, buy and manage phone numbers, diagnose failed calls and messages, and call any Plivo API operation with Plivo. |
+| `pinata` | [Pinata](third_party/pinata/) | Cursor | Integrations | Upload files to public or private IPFS, organize them into groups, create gateway links, pin by CID, and vectorize files with Pinata. |
+| `artificial-analysis` | [Artificial Analysis](third_party/artificial-analysis/) | Cursor | Integrations | Compare AI models and API providers on intelligence, price, speed, and latency, and rank image, video, speech, and music models with Artificial Analysis benchmarks. |
+| `magic-hour` | [Magic Hour](third_party/magic-hour/) | Cursor | Integrations | Generate and edit images and video, including face swap, lip sync, talking photos, and translation, and create music and speech with Magic Hour. |
+| `pixverse` | [PixVerse](third_party/pixverse/) | Cursor | Integrations | Generate and edit videos and images, create speech and music, use templates and effects, and finish footage with timeline edits in PixVerse. |
+| `ipinfo` | [IPinfo](third_party/ipinfo/) | Cursor | Integrations | Look up IP address data, geolocation, and network ownership, detect VPNs, proxies, Tor, and residential proxies, and check your quota with IPinfo. |
+| `deliverect` | [Deliverect](third_party/deliverect/) | Cursor | Integrations | Read orders, sales and billing reports, stores and opening hours, menus and schedules, and operational issues such as paused channels and failed orders in Deliverect. |
+| `paperform` | [Paperform](third_party/paperform/) | Cursor | Integrations | Build and publish forms that take payments and bookings, summarize submissions, build and test Stepper workflows, and send Papersign documents in Paperform. |
+| `raindrop` | [Raindrop.io](third_party/raindrop/) | Cursor | Integrations | Search, save, and organize bookmarks, collections, tags, and highlights, and find misplaced, mistagged, duplicate, or broken bookmarks in Raindrop.io. |
+| `rocketreach` | [RocketReach](third_party/rocketreach/) | Cursor | Integrations | Search people and companies with buyer signals, look up verified emails and phone numbers, enrich companies, and verify email addresses with RocketReach. |
+| `pollo` | [Pollo AI](third_party/pollo/) | Cursor | Integrations | Generate and edit images, video, speech, and music with many models, estimate credits, transcribe and translate video, and assemble cuts in Pollo AI. |
+| `tolstoy` | [Tolstoy](third_party/tolstoy/) | Cursor | Integrations | Search products and media, upload and analyze media, run the Tolstoy Agent to create images and videos or work in connected platforms, and read store analytics in Tolstoy. |
+| `fish-audio` | [Fish Audio](third_party/fish-audio/) | Cursor | Integrations | Generate speech, clone and design voices, transcribe audio, make sound effects, images, and video, and build Story Studio audiobooks and podcasts with Fish Audio. |
+| `gleap` | [Gleap](third_party/gleap/) | Cursor | Integrations | Triage tickets and reply to customers, manage contacts and CRM pipelines, write help center articles, and run surveys, emails, and outbound messages in Gleap. |
+| `shipbook` | [Shipbook](third_party/shipbook/) | Cursor | Integrations | Search app logs, read Loglytics classified errors and fired alerts, and check daily stats and release health in Shipbook. |
+| `process-street` | [Process Street](third_party/process-street/) | Cursor | Integrations | Start and manage workflow runs, assign and update tasks, fill in form fields, record approvals, and edit data set records in Process Street. |
+| `oobit` | [Oobit](third_party/oobit/) | Cursor | Integrations | Pay online with single-use Oobit virtual cards: check your balance and confirm each purchase in chat before a card is issued. |
+| `tomba` | [Tomba](third_party/tomba/) | Cursor | Integrations | Find, verify, and enrich B2B email contacts, look up phone numbers and company data, and manage leads and credits with Tomba. |
+| `fair-value-calculator` | [Fair Value Calculator](third_party/fair-value-calculator/) | Cursor | Integrations | Look up fair value, quality scores, and buy rules for 40,000+ stocks, compare and screen them, check your portfolio and market valuation, and manage a watchlist. |
+| `emailit` | [Emailit](third_party/emailit/) | Cursor | Integrations | Send transactional email, verify domains and DMARC, manage contacts, audiences, and segments, and run campaigns, automations, forms, and webhooks in Emailit. |
+| `formaloo` | [Formaloo](third_party/formaloo/) | Cursor | Integrations | Build forms with fields, logic, and themes, work with submissions, build apps and dashboards, and set up integrations in Formaloo. |
+| `templated` | [Templated](third_party/templated/) | Cursor | Integrations | Render images, PDFs, and MP4 videos from Templated templates, and manage templates, folders, uploads, and fonts. |
+| `redirhub` | [RedirHub](third_party/redirhub/) | Cursor | Integrations | Create redirects, branded short links, QR codes, and site migrations, connect domains and check DNS, and read click stats and access logs with RedirHub. |
+| `convirza` | [Convirza](third_party/convirza/) | Cursor | Integrations | Report on calls and attribution, score agents, provision and route tracking numbers, send SMS broadcasts, and manage webhooks, users, and AI voice agents in Convirza. |
+| `leadspicker` | [Leadspicker](third_party/leadspicker/) | Cursor | Integrations | Search and count B2B companies and people, import them into private prospect lists, and create draft outreach sequences in Leadspicker, without sending anything. |
+| `jepto` | [Jepto](third_party/jepto/) | Cursor | Integrations | Query live ads, analytics, and search data for your clients, track KPIs and budgets, pause or enable Google Ads campaigns, and build reports in Jepto. |
+| `shortsintel` | [ShortsIntel](third_party/shortsintel/) | Cursor | Integrations | Research short-form video niches, look up videos, creators, hashtags, and sounds, search Meta and TikTok ad libraries, and track what changes with ShortsIntel. |
+| `italic` | [Italic](third_party/italic/) | Cursor | Integrations | Search, recap, save, and edit your voice notes, manage settings and workflows, and approve or discard the drafts your workflows prepared in Italic. |
+| `evaboot` | [Evaboot](third_party/evaboot/) | Cursor | Integrations | Build Sales Navigator searches from a prompt, export leads and lists, find and verify emails, schedule recurring exports, and push leads to your CRM with Evaboot. |
+| `windsor-ai` | [Windsor.ai](third_party/windsor-ai/) | Cursor | Integrations | Query data from Google, Meta, TikTok, LinkedIn, and Microsoft ads, GA4, CRMs, and 350+ sources, run confirmed ad and social changes, and schedule exports with Windsor.ai. |
+| `adplug` | [AdPlug](third_party/adplug/) | Cursor | Integrations | Read Google, Meta, LinkedIn, and Microsoft Ads performance, research keywords and competitor ads, and preview and apply campaign changes with AdPlug. |
+| `the-drive-ai` | [The Drive AI](third_party/the-drive-ai/) | Cursor | Integrations | Find, read, and reorganize files across Google Drive, OneDrive, SharePoint, and Dropbox with undoable changesets, and share, request, and sign files in The Drive AI. |
+| `easypdf` | [easyPDF](third_party/easypdf/) | Cursor | Integrations | Edit PDF text with original fonts, compress, merge, split, rotate, protect, watermark, translate, and convert PDFs to Word, Excel, or PowerPoint with easyPDF. |
+| `keboola` | [Keboola](third_party/keboola/) | Cursor | Integrations | Explore and query project data, build and run SQL transformations and flows, debug jobs, and manage Data Streams, data apps, and semantic models in Keboola. |
+| `phare` | [Phare](third_party/phare/) | Cursor | Integrations | Check and manage uptime monitors, heartbeats, incidents, maintenance windows, status pages, and alert rules in Phare. |
+| `grain` | [Grain](third_party/grain/) | Cursor | Integrations | Search meetings, notes, action items, and transcripts, pull company dossiers, deals, and coaching feedback, and create clips and stories in Grain. |
+| `facturadirecta` | [FacturaDirecta](third_party/facturadirecta/) | Cursor | Integrations | Find invoices and expenses, create draft invoices and estimates, record payments, reconcile bank transactions, and read payroll, tax forms, and reports in FacturaDirecta. |
+| `ambrook` | [Ambrook](third_party/ambrook/) | Cursor | Integrations | Read profit and loss, balance sheets, transactions, invoices, bills, and attachments, export reports, and search help articles in Ambrook. Read-only. |
+| `insertchat` | [InsertChat](third_party/insertchat/) | Cursor | Integrations | Triage the calls and chats your AI receptionist and chatbot handled, draft replies, look up leads, read reports, and add knowledge pages in InsertChat. |
+| `zarla` | [Zarla](third_party/zarla/) | Cursor | Integrations | Build, edit, design, preview, and publish websites hosted by Zarla, from page blocks and SEO to logos and photos. |
+| `dadan` | [Dadan](third_party/dadan/) | Cursor | Integrations | Search, edit, transcribe, translate, and share videos, generate meeting notes, track viewer analytics, and manage playlists, folders, and recording requests in Dadan. |
+| `contextqa` | [ContextQA](third_party/contextqa/) | Cursor | Integrations | Write, generate, and run browser, mobile, and API tests, investigate failures, analyze pull request impact, and reproduce bugs with ContextQA. |
+| `subbly` | [Subbly](third_party/subbly/) | Cursor | Integrations | Manage products, bundles, subscriptions, customers, orders, invoices, coupons, inventory, and webhooks in your Subbly store. |
+| `mailslurp` | [MailSlurp](third_party/mailslurp/) | Cursor | Integrations | Render emails on real clients, run inbox placement tests, manage sending connections and sender warmup, and look up API references with MailSlurp. |
+| `buzzfy` | [Buzzfy](third_party/buzzfy/) | Cursor | Integrations | Read Instagram stats, comments, and DMs, research what goes viral in your niche, and publish, schedule, and reply after you approve, with Buzzfy. |
+| `signal-house` | [Signal House](third_party/signal-house/) | Cursor | Integrations | Send and track SMS and MMS, buy and release phone numbers, register and appeal 10DLC brands and campaigns, and check wallet spend in Signal House. |
+| `linqsender` | [LinqSender](third_party/linqsender/) | Cursor | Integrations | Check LinkedIn campaign status and skipped actions, read results and replies, manage people and the do-not-contact list, and prepare campaigns in LinqSender. |
+| `submagic` | [Submagic](third_party/submagic/) | Cursor | Integrations | Caption and edit videos with Iris, cut YouTube videos into short clips, publish to social accounts, and read post performance with Submagic. |
+| `creative-claw` | [Creative Claw](third_party/creative-claw/) | Cursor | Integrations | Generate and edit images, videos, and speech, edit media, manage brand themes, Characters, assets, and multi-shot films, and track credits with Creative Claw. |
+| `paidsync` | [PaidSync.ai](third_party/paidsync/) | Cursor | Integrations | Connect ad accounts, run audits, read performance and wasted spend, and build or change campaigns across Google, Meta, LinkedIn, TikTok, Microsoft, and other platforms with PaidSync.ai. |
+| `dealmachine` | [DealMachine](third_party/dealmachine/) | Cursor | Integrations | Search and export US properties, find owners and comparable sales, look up people, and enrich properties and contacts by address, APN, phone, email, or name with DealMachine. |
+| `relay` | [Relay](third_party/relay/) | Cursor | Integrations | Read your Relay business banking accounts, balances, transactions, cards, bank statements, contacts, catalog items, and invoices. |
+| `pylon` | [Pylon](third_party/pylon/) | Cursor | Integrations | Work with issues, accounts, contacts, knowledge base articles, and tasks in Pylon. |
+| `beacons` | [Beacons](third_party/beacons/) | Cursor | Integrations | Work with your Beacons creator account: link in bio, store, media kit, email, affiliate links, analytics, and brand deals. |
+| `parcellab` | [parcelLab](third_party/parcellab/) | Cursor | Integrations | Configure parcelLab journeys, tracking pages, returns portals, and campaigns, look into orders, and query delivery analytics. |
+| `anydo` | [Any.do](third_party/anydo/) | Cursor | Integrations | Find and create Any.do tasks, lists, and boards, set reminders, and check your connected calendars. |
+| `leadpages` | [Leadpages](third_party/leadpages/) | Cursor | Integrations | Create, edit, and publish Leadpages landing pages, sites, blogs, and ad campaigns. |
+| `reap` | [reap](third_party/reap/) | Cursor | Integrations | Turn long videos into short clips with captions, reframing, and dubbing, then schedule or publish them with reap. |
+| `raygun` | [Raygun](third_party/raygun/) | Cursor | Integrations | Investigate errors, traces, and slow pages in Raygun, tie them to deployments, and look at customer sessions. |
+| `takeprofit` | [TakeProfit](third_party/takeprofit/) | Cursor | Integrations | Write and validate Indie indicator scripts, manage alerts and watchlists, and run strategy backtests on TakeProfit (Charting.com). |
+| `officina` | [officina.it](third_party/officina/) | Cursor | Integrations | Read your officina.it workshop data: customers, vehicles, worksheets, quotes, invoices, and the calendar. Read-only. |
+| `buildy` | [Buildy](third_party/buildy/) | Cursor | Integrations | Create, edit, preview, and publish websites, web apps, online stores, and sales funnels with Buildy. |
+| `reachkit` | [Reachkit](third_party/reachkit/) | Cursor | Integrations | Find B2B leads with verified emails, write sequences, launch and track cold email campaigns, and answer replies with Reachkit. |
+| `getimg` | [getimg.ai](third_party/getimg/) | Cursor | Integrations | Generate and edit images, video, music, speech, and sound effects with your getimg.ai account. |
+| `bilance` | [Bilance](third_party/bilance/) | Cursor | Integrations | Ask about your Bilance spending, budgets, recurring payments, and net worth, and tidy up your records. Never moves money. |
+| `apogee` | [Apogee](third_party/apogee/) | Cursor | Integrations | Bulk-launch, manage, and analyze ads across many Meta, TikTok, and Snapchat ad accounts with Apogee. |
+| `cobl` | [Cobl](third_party/cobl/) | Cursor | Integrations | Answer RFPs from your past bids, get deal and account context, prepare proposals and follow-ups, and keep the CRM current with Cobl. |
+| `loot` | [Loot](third_party/loot/) | Cursor | Integrations | See your Loot line of credit: available credit, upcoming payments, and recent activity. Read-only. |
+| `smartlead` | [Smartlead](third_party/smartlead/) | Cursor | Integrations | Manage Smartlead cold email campaigns, leads, mailboxes, inbox replies, and analytics. |
+| `whatsable` | [Whatsable](third_party/whatsable/) | Cursor | Integrations | Send WhatsApp messages and templates, manage chats, contacts, broadcasts, and AI agents, and read analytics with Whatsable. |
+| `acquisity` | [Acquisity](third_party/acquisity/) | Cursor | Integrations | Run Acquisity cold email campaigns, the AI SDR inbox, lead search, and CRM. |
+| `premierecopilot` | [PremiereCopilot](third_party/premierecopilot/) | Cursor | Integrations | Edit your open Premiere Pro or DaVinci Resolve timeline: cuts, captions, reframing, effects, titles, rough cuts, and viral clips. |
+| `planoly` | [Planoly](third_party/planoly/) | Cursor | Integrations | Plan, create, schedule, and analyze social posts, and manage media, brand voice, the Instagram inbox, and automations in Planoly. |
+| `parloa` | [Parloa](third_party/parloa/) | Cursor | Integrations | Review, edit, test, and compare Parloa AI agents, simulations, evaluations, and knowledge. |
+| `zendesk` | [Zendesk](third_party/zendesk/) | Cursor | Integrations | Investigate tickets, customer history, queues, and knowledge, draft replies and internal notes, and update tickets in Zendesk with your existing permissions. |
+| `crimson-health` | [Crimson Health](third_party/crimson-health/) | Cursor | Integrations | Read your Crimson Health medications, labs, wearable trends, and goals, and add journal notes. |
+| `usercall` | [usercall](third_party/usercall/) | Cursor | Integrations | Run voice and text interviews with real users from Cursor, and get themes and real quotes back. |
+| `twelfth` | [Twelfth](third_party/twelfth/) | Cursor | Integrations | Ask about the products, suppliers, sales, inventory, pricing, projects and actions you are allowed to see in your Twelfth workspace. |
+| `fyn` | [FYN](third_party/fyn/) | Cursor | Integrations | Read-only personal finance for AI agents: budgets, receipts, net worth, and bills. |
+| `sitewarming` | [SiteWarming](third_party/sitewarming/) | Cursor | Integrations | Manage your SiteWarming domain portfolio in plain language: domain reports, warming status, guided launches, tracked domains, and DNS setup. |
+| `veriacta` | [VeriActa](third_party/veriacta/) | Cursor | Integrations | Get the official text of EU and national law, read from each government's own source, quoted in full with its citation. |
+| `spiderlook` | [Spiderlook](third_party/spiderlook/) | Cursor | Integrations | Research rivals using your Spiderlook projects, stored posts, ads, website evidence, metrics, signals, and sales battlecards. |
+| `lufthaven` | [Lufthaven](third_party/lufthaven/) | Cursor | Integrations | Live flight status, airport security wait times, Starlink Wi-Fi checks, and Google Flights fare search. |
+| `planewx` | [PlaneWX](third_party/planewx/) | Cursor | Integrations | Weather decision support for general aviation pilots: WX Scores and briefings for your flights, scored against your own aircraft and personal minimums. |
+| `repslog` | [REPSLog](third_party/repslog/) | Cursor | Integrations | Log and review work hours for Real Estate Professional Status (REPS) and short-term rental material participation. |
+| `publora` | [Publora](third_party/publora/) | Cursor | Integrations | Draft, schedule and publish social media posts on LinkedIn, X, Instagram, Threads, TikTok, YouTube, Facebook, Bluesky, Mastodon and Telegram. |
+| `fitnito` | [Fitnito](third_party/fitnito/) | Cursor | Integrations | Gym software for independent gyms and studios. Run your schedule, members and bookings from chat. |
+| `juicer` | [Juicer](third_party/juicer/) | Cursor | Integrations | Find social posts across networks, create and moderate social feeds, read feed analytics, and schedule posts on your connected channels. |
+| `masonry` | [Masonry](third_party/masonry/) | Cursor | Integrations | Make AI videos in your own Masonry workspace: short reels, UGC-style product ads, captioned shorts, voiceovers and music, plus images. |
+| `instafill` | [Instafill.ai](third_party/instafill/) | Cursor | Integrations | Fill any PDF form from your files, saved profiles, or a few lines of text, search your form library, and download the finished document. |
+| `perigon` | [Perigon](third_party/perigon/) | Cursor | Integrations | Search, monitor, and analyze the world's news in real time. |
+| `leanscaper` | [LeanScaper](third_party/leanscaper/) | Cursor | Integrations | Ask about your huddles, LeanBoards, LeanDocs, customers, and jobs in LeanScaper, and create, update, or move cards. |
+| `17track` | [17TRACK](third_party/17track/) | Cursor | Integrations | Track a package by number and see its latest carrier scan, including the time and location when available. |
+| `receiptor-ai` | [Receiptor AI](third_party/receiptor-ai/) | Cursor | Integrations | Get your receipts and invoices ready for your accountant. |
+| `ppc-io` | [PPC.io](third_party/ppc-io/) | Cursor | Integrations | Postclick audits the landing page your ads send people to and tells you what to change on it. |
+| `tripsy` | [Tripsy LLC](third_party/tripsy/) | Cursor | Integrations | Tripsy connects AI assistants to your travel plans. |
+| `proofsource` | [Proofsource](third_party/proofsource/) | Cursor | Integrations | Proofsource shows how AI answer engines (ChatGPT, Claude, Perplexity, Google AI Overviews and more) answer your buyers' questions: whether they name your brand, which competitors they recommend instead, which sources they cite, and whether the fixes you ship move those numbers. |
+| `sleek` | [Sleek](third_party/sleek/) | Cursor | Integrations | Sleek designs real, editable mobile app screens from a plain-language brief. |
+| `gloriads` | [Gloriads](third_party/gloriads/) | Cursor | Integrations | Ask Grok about your Amazon Ads: spend, sales, ACOS, campaigns, keywords, search terms and rules across every marketplace. |
+| `jet` | [JET](third_party/jet/) | Cursor | Integrations | JET city mobility: ask how to get from A to B and get a door-to-door route with a JET shared e-scooter on a live map, with time and price. |
+| `trendwidget` | [TrendWidget](third_party/trendwidget/) | Cursor | Integrations | Live trending searches for Korea, the US and Japan, refreshed about every 10 minutes, with a short summary of why each keyword is trending, related news and breaking headlines. |
+| `connecteam` | [Connecteam](third_party/connecteam/) | Cursor | Integrations | Ask about your Connecteam company in plain language: who's working today, open shifts, hours and timesheets, time off and balances, tasks, forms and people. Read-only, with the signed-in admin's own Connecteam permissions. |
+| `ordalie` | [Ordalie](third_party/ordalie/) | Cursor | Integrations | Free global legal-entity, person, IP and real-estate KYC/KYB intelligence across 28 national company registries (24 instant-search + 4 on-demand) and global GLEIF LEI (200+ countries), 8 global sanctions and cross-debarment lists (including World Bank & Canada SEMA), EU ESMA financial licenses and sanctions, US SEC EDGAR/Form D/FDA recalls, EU TED & FR BOAMP procurement, official PEPs and ICIJ Offshore Leaks. |
 Author values match each plugin’s `plugin.json` `author.name` (Cursor lists `plugins@cursor.com` in the manifest).
 
 ## Repository structure
@@ -269,6 +322,37 @@ plugins/
 │   └── LICENSE
 └── ...
 ```
+
+## Auto-merging new third-party plugins
+
+The [Auto-merge new plugins](.github/workflows/auto-merge-new-plugins.yml) workflow merges a pull request without a human reviewer when all of these are true for its head commit:
+
+- It only adds files inside one new `third_party/<name>/` folder, adds that plugin's entry to `.cursor-plugin/marketplace.json`, and adds its row to the table above. It doesn't edit or remove anything, and it doesn't touch any other plugin, workflow, or file.
+- The new folder holds only `.cursor-plugin/plugin.json`, `mcp.json`, `README.md`, `CHANGELOG.md`, `LICENSE`, and images in `assets/`. No symlinks or executable files.
+- The plugin has no skills, rules, hooks, commands, or agents, and every MCP server is a fixed `https://` URL rather than a local command.
+- The README row's description matches the marketplace entry.
+- The [Validate plugins](.github/workflows/validate-plugins.yml) workflow passed.
+- The review bot posted a `success` commit status with the context `plugin-review/tests`, and that is the newest status with that context.
+
+Everything else, including drafts, waits for a person. [`scripts/check-new-plugin-pr.mjs`](scripts/check-new-plugin-pr.mjs) does the diff check, and you can run it locally with `node scripts/check-new-plugin-pr.mjs origin/main <head>`.
+
+### Posting the review status
+
+After the review bot has tested a submission (connected to its MCP server, listed tools, and made a read-only call), it posts a commit status on the pull request's head commit:
+
+```bash
+gh api repos/cursor/plugins/statuses/<head-sha> \
+  -f state=success \
+  -f context=plugin-review/tests \
+  -f description="Connected, listed 12 tools, read-only call passed" \
+  -f target_url=<link to the test log>
+```
+
+If the tests fail, it posts `state=failure` with the same context. A status belongs to one commit, so any new push needs a new status.
+
+Only accounts with write access to this repository, or GitHub Apps installed on it with the commit statuses permission, can post statuses here, so contributors and workflows running from forks can't. The workflow also ignores the status unless its creator is listed in the `PLUGIN_REVIEW_BOT_LOGINS` repository variable (comma-separated logins, for example `plugin-review[bot]`). Until that variable is set, nothing is merged automatically.
+
+To see what the workflow would decide for a pull request without merging it, run the workflow manually from the Actions tab with the pull request number and leave **merge** off.
 
 ## License
 
