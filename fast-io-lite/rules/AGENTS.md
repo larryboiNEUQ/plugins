@@ -8,9 +8,9 @@
 - **获准动手后，按任务性质分流（按任务绑定，不锁死整场会话）**：一旦用户明确表示开始修改或实施（如“开始做”、“动手改”、“直接改”、“修掉它”、“按这个做”），主对话按**当前这一项任务**的性质独立选入口，做完或派完后主对话仍可自由切回只查讨论或不同模式的下一项任务（若缺失 `skills/orchestrator/SKILL.md`，统一回落 `/pstack:poteto-mode`）：
   - **轻量 / 日常任务 → `/pstack:poteto-mode`**：1–2 文件局部改动、已有 `VERIFIED` 分支上的小追改（涉及核心逻辑追改时可顺手补 1 轮 `small` 单席独立评审）、非代码维护（Excel 参数表/维表、配置、文档、建 Issue）、单点明确任务 → 读取 `skills/poteto-mode/SKILL.md`、所选 playbook 与适用原则叶子文件执行，不强制外调规划和双席评审。
   - **复杂 / 新分支任务 → `/pstack:orchestrator`**：新开分支的核心代码/SQL/口径改动、跨模块改动、架构/接口/状态流设计、疑难 bug 复现排查，或用户显式指定 `/orchestrator` → 读取 `skills/orchestrator/SKILL.md`（按需复用 `poteto-mode` 原则与 playbook）执行。
-- **前台默认，用户要求才派后台（`swarm` 路由 + 去套娃接力 + 防呆）**：
-  - **执行位置**：默认主对话前台直做，不擅自甩后台；仅当用户明确要求（如“开分支/开 subagent/放后台/异步跑”）时才派发后台，派发后立刻把主对话还给用户继续讨论。
-  - **工具与模型路由**：后台**执行/写任务**统一用原生 `swarm` 派发，并读取 `~/.gemini/config/pstack/models.md` 的 `# orchestrator: <难>|<简>` 行：`/pstack:orchestrator` 复杂任务走左项，`/pstack:poteto-mode` 简单任务走右项（缺该行时，复杂任务继承主模型、简单任务回落 `swarm workers`；实际模型与配置不一致时必须在派发回报里明说）。纯只读检索仍用 `invoke_subagent(TypeName: "research")`。
+- **默认后台执行（`swarm` 路由 + 去套娃接力 + 防呆）**：
+  - **执行位置**：获准动手后，默认派发后台执行，派发完立刻把主对话还给用户继续讨论；仅当用户明确要求“前台直做 / 在主对话做”时才改由主对话前台执行（建单条 Issue、纯 git 维护等秒级单步操作可顺手前台完成）。
+  - **工具与模型路由**：后台**执行/写任务**读取 `~/.gemini/config/pstack/models.md` 的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行（`/pstack:orchestrator` 复杂任务走左项，`/pstack:poteto-mode` 简单任务走右项）：优先走首项原生 `swarm` 派发；首项限流/不可用或用户指定候选时，按逗号顺序切换候选（`cursor-cli:` 候选经 `run_command` 跑 `agent --prompt-file ... --cwd <worktree> --permission-mode acceptEdits`，见 `docs/harness/agy-cursor/cursor-cli.md`；缺该行时复杂任务继承主模型、简单任务回落 `swarm workers`；实际模型与首选不一致时必须在派发回报里明说）。纯只读检索仍用 `invoke_subagent(TypeName: "research")`。
   - **去套娃接力 brief**：需要代码隔离时先建干净 `git worktree`；brief 首行带 `worker.md` 路径，写清 worktree、唯一可写边界、已拍板结论、验收命令及需回传的真实调用模型。**直接接力不重跑已完成阶段**：主对话已核实清楚事实则跳过 Phase 1，改法已在主对话定死则连 Phase 2 规划一并跳过，直接执行写码、验证与（`orchestrator` 任务的）独立评审直到 `VERIFIED`。
   - **两条防呆硬规则**：
     1. **重派先杀旧**：同一 worktree/分支异常或需重派前，必须先查 `swarm(action: "status")`（或 `manage_subagents(list)`），`kill` 旧实例并确认 `git status` 干净，严禁双写手撞同一 worktree；任务验收完及时 `kill` 回收。
