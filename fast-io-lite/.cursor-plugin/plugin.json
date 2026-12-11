@@ -5,5 +5,6 @@
   "description": "Reduce agent round-trips, batch parallel file reads, and keep answers concise without desktop command-whitelist constraints.",
   "license": "MIT",
   "category": "developer-tools",
-  "rules": "./rules/fast-io-lite.mdc"
+  "rules": "./rules/fast-io-lite.mdc",
+  "skills": "./skills/"
 }
