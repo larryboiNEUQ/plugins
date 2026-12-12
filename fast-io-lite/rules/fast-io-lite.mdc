@@ -11,7 +11,7 @@ alwaysApply: true
 
 - **先定身份（二选一，互不混读）**：
   - **项目代理（Project Agent，直接与用户对话的主会话）**：遵循下方只查门禁与回执；获准动手时，**必须先 `Read` `.cursor/fast-io-lite/dispatch.md` 与 `.cursor/rules/pstack-models.mdc`**，按其 4 步清单分流并派发，不凭老会话记忆跳过重读。
-  - **后台执行代理（父代理派发的 `Task` 子代理，或 AGY 经 `cursor-cli:` 唤起的隔离进程）**：**跳过本节的只查门禁、派发规则与用户回执**，直接按 brief 首行读取 `worker.md` 与 `.cursor/fast-io-lite/worker-rules.md` 接力完成并向父代理汇报。
+  - **后台执行代理（父代理派发的 `Task` 子代理，或由其他宿主经外部 CLI 唤起的隔离进程）**：**跳过本节的只查门禁、派发规则与用户回执**，直接按 brief 首行读取 `worker.md` 与 `.cursor/fast-io-lite/worker-rules.md` 接力完成并向父代理汇报。
 - **`pstack` 统一入口**：目录以本会话 `/poteto-mode` 附带路径为准；没有时用 `Glob` 在 `~/.cursor/plugins/cache/cursor-public/pstack/` 下找 `skills/poteto-help/SKILL.md`，多版本取 `.cursor-plugin/plugin.json` 中 `version` 最高者，同一会话复用。
 - **未明确要求动手前，只查不改（分 2 档，默认前台完成）**：用户是在提问、排查、看代码、讨论方案或要求“先看看/查查/出 plan”时，**严禁**用 `StrReplace`/`Write`/`Delete`/`EditNotebook`、MCP 写操作或 Shell 写入改任何项目文件或跑写副作用命令（仅在 `scratch/` 写查询 SQL、临时排查脚本或导出对照表算只查辅助）：
   1. **普通只查**（短问答、查单文件/命令状态）：直接查完回答，不启用 `pstack`。
