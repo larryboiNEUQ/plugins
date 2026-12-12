@@ -19,10 +19,11 @@
 ## Step 3：工具与模型路由
 按 `models.md` 的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由（`/pstack:orchestrator` 走左项，`/pstack:poteto-mode` 走右项；缺该行时复杂任务继承主模型、简单任务回落 `swarm workers`）：
 
-1. **首选**：原生 `swarm(action: "add", name: "...", model: "<精确slug>", workspace: "inherit"|"share"|"branch", brief: "...")`。
+1. **首选**：原生 `swarm` 派发（指定精确模型与合适工作区）。
 2. **外部 CLI 候选切换**：首项限流/不可用或用户指定外部 CLI 候选时，按逗号顺序切换，并遵循当前 `pstack` 的 `docs/harness/agy.md` 所指引的对应外部 CLI harness 执行契约。
 3. **透明说明**：实际模型与首选不一致时，必须在派发回报里明说原因与实际模型。
-4. **纯只读检索**：继续用 `invoke_subagent(TypeName: "research")`，不占 `swarm` 名册。
+4. **纯只读检索**：继续用只读 `research` subagent，不占 `swarm` 名册。
+5. **含 MCP 后台任务**：`swarm` 无 MCP 权限，改走开启 MCP 的 subagent 派发（常规选轻量档，复杂继承主模型），派发时说明实际模型。
 
 ## Step 4：填 brief 模板与三条防呆
 
@@ -38,6 +39,6 @@ Also read: <目标 SKILL.md 路径>, <pstack>/docs/harness/agy.md, ~/.gemini/con
 ```
 
 **三条防呆**：
-1. **重派先杀旧**：同一 worktree/分支异常或需重派前，先查 `swarm(action: "status")`（或 `manage_subagents(list)`），`kill` 旧实例并确认 `git status` 干净，严禁双写手撞同一 worktree；任务验收完及时 `kill` 回收。
+1. **重派先杀旧**：同一 worktree/分支异常或需重派前，先查当前活跃 `swarm` / subagent 状态，停掉旧实例并确认 `git status` 干净，严禁双写手撞同一 worktree；任务验收完及时 `kill` 回收。
 2. **活跃后台状态表**：仅统计活跃的后台执行代理（`swarm` / 子代理 / 外部 CLI 进程），**绝不包含**普通 `run_command` 异步命令（`task-xxxx`）；仅在存在 ≥ 2 个并发后台代理，或于派发、异常、最终收口交还控制权给用户时顺带附 2–4 行紧凑表（`任务/分支 | 模式 | 模型 | 状态`）；单个后台或等待唤醒的中途消息一律不发表格。
 3. **Worktree 按需建、落地后清**：仅并发写码或需隔离主工作区时新建 worktree（非代码任务与已有分支追改不建）；**后台禁删自身 worktree/分支**，由项目代理在分支已合入（或已推远端且用户确认/明确丢弃）且工作区干净后，安全回收 worktree 与本地分支，验收未合入时主动提醒。
