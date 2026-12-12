@@ -50,7 +50,7 @@ Measure scope before spawning and report which branch (`large` or `small`) fired
   agent --prompt-file <prompt-file> -m <model-id> [--reasoning-effort <effort>] --output-format plain --no-subagents --no-memory --cwd <dir>
   ```
 - **Read-only roles** (`interrogate reviewers`, `arena cross-judge pool`, planning, read-only `judgment and prose`): pass `--permission-mode plan`, prohibit edits in the prompt, and verify `git status` afterward.
-- **Write-capable roles** (`arena runners`, `bug-fix`, or any coding role explicitly set to `cursor-cli:`): assign each runner an isolated worktree or output directory via `--cwd` and use `--permission-mode acceptEdits` or `auto` inside that isolated directory only.
+- **Write-capable roles** (`arena runners`, `bug-fix`, or any coding role explicitly set to `cursor-cli:`): assign each runner an isolated worktree or output directory via `--cwd` and use `--permission-mode acceptEdits` or `auto` inside that isolated directory only. When a `cursor-cli:` process owns autonomous coding or orchestration inside an isolated worktree (running tests, `git`, or nested `agent` planning/review), pass `--permission-mode auto` (isolated worktrees only); that external `agent` process may use only local shell commands and Cursor-side tools, never AGY native tools (`swarm`/`invoke_subagent`).
 - Preserve exact errors if `agent` fails or is unavailable; ask before substituting.
 
 ## `setup-pstack` validation
