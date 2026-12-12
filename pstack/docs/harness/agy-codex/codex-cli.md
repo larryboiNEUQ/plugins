@@ -51,7 +51,7 @@ Measure scope before spawning and report which branch (`large` or `small`) fired
   ```
 - Omit `-c model_reasoning_effort="<effort>"` when `@<effort>` is not specified so `~/.codex/config.toml` default effort (`high`) applies.
 - **Read-only roles** (`interrogate reviewers`, `arena cross-judge pool`, read-only planning, read-only `judgment and prose`): pass `-s read-only`, prohibit edits in the prompt, and verify `git status` afterward.
-- **Write-capable roles** (`arena runners`, `bug-fix`, or any coding role explicitly set to `codex-cli:`): assign each runner an isolated worktree or output directory via `-C <dir>` and pass `-s workspace-write` (never write into the shared working tree).
+- **Write-capable roles** (`arena runners`, `bug-fix`, or any coding role explicitly set to `codex-cli:`): assign each runner an isolated worktree or output directory via `-C <dir>` and pass `-s workspace-write` (never write into the shared working tree). External `codex exec` processes must use local commands and Codex-native capabilities only, never AGY native tools (`swarm`/`invoke_subagent`).
 - Preserve exact errors if `codex` fails or is unavailable; ask before substituting.
 
 ## `setup-pstack` validation
