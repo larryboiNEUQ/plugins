@@ -18,9 +18,9 @@
 ## Step 3：工具、模型路由与 `<large>|<small>` 档位解析
 按 `pstack-models.mdc` 的 `# orchestrator: <难>|<简>` 行路由（`orchestrator` 复杂任务走左项，轻量 `/poteto-mode` 走右项；缺该行时复杂任务继承父模型、简单任务回落 `swarm workers`；实际模型与首选不一致时必须在派发回报里明说）：
 
-1. **后台执行派发**：原生 `Task(run_in_background: true, model: "<精确slug>", ...)`，改码配 `isolation: "worktree"` 或事先建干净 `git worktree`。
+1. **后台执行派发**：原生后台 `Task` 派发（指定精确模型，改码用独立 worktree）。
 2. **`<large>|<small>` 确定性解析**：未跨顶层模块且预计改动 `<= 5` 文件且 `<= 300` 行选右项 `<small>`，否则选左项 `<large>`。
-3. **纯只读检索**：使用 `Task(readonly: true, run_in_background: true)`。
+3. **纯只读检索**：使用后台只读 `Task`。
 
 ## Step 4：填 brief 模板与三条防呆
 
