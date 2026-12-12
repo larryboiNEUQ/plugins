@@ -8,9 +8,9 @@ For coordinator-style four-phase orchestration (research, `# planning:`, executi
 
 Configure model seats and optional planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`:
 
-- **Single model**: `codex-cli:<model-id>[@<effort>]` (for example `codex-cli:gpt-6.2-astra`, `codex-cli:gpt-6.2-sol`, `codex-cli:gpt-6.2-astra@high`).
-- **Size-tiered pair for a single panel seat**: `codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `codex-cli:gpt-6.2-astra|gpt-6.2-sol`).
-- **Optional planning header**: `# planning: gemini-4-neon-high` (or another explicit AGY slug, role key, or `codex-cli:` entry).
+- **Single model**: `codex-cli:<model-id>[@<effort>]` (for example `codex-cli:<model-id>`, `codex-cli:<model-id>@<effort>`).
+- **Size-tiered pair for a single panel seat**: `codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `codex-cli:<large-model>|<small-model>`).
+- **Optional planning header**: `# planning: gemini-4-neon-high` (example AGY slug; or another explicit AGY slug, role key, or `codex-cli:` entry).
 
 ## Recommended `models.md` profile
 
@@ -19,23 +19,23 @@ For a personal machine without Cursor CLI (`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/c
 ```text
 # defaults: 3
 # budget: large (xhigh)
-# planning: gemini-4-neon-high
-feature, refactoring: gemini-4-hydrogen-high
-bug-fix: codex-cli:gpt-6.2-astra
-perf-issue: gemini-4-neon-high
-hillclimb: gemini-4-neon-high
-judgment and prose: claude-opus-5-5-high
-arena runners: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
-arena cross-judge pool: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
-swarm workers: gemini-4-hydrogen-high
-interrogate reviewers: gemini-4-neon-high, codex-cli:gpt-6.2-astra|gpt-6.2-sol
+# planning: <planning-model>
+feature, refactoring: <agy-fast>
+bug-fix: codex-cli:<large-model>
+perf-issue: <agy-strong>
+hillclimb: <agy-strong>
+judgment and prose: <agy-judgment>
+arena runners: <agy-strong>, codex-cli:<large-model>|<small-model>
+arena cross-judge pool: <agy-strong>, codex-cli:<large-model>|<small-model>
+swarm workers: <agy-fast>
+interrogate reviewers: <agy-strong>, codex-cli:<large-model>|<small-model>
 ```
 
 ## Deterministic size threshold for `<large>|<small>`
 
 Resolve every `codex-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` seat deterministically before spawning:
 
-1. **Explicit operator override**: If the operator explicitly asks for `large` / `astra` or `small` / `sol`, use that choice regardless of diff size.
+1. **Explicit operator override**: If the operator explicitly asks for `large` or `small` (or names the matching model tier), use that choice regardless of diff size.
 2. **Automatic threshold (when no explicit override is given)**:
    - Pick `<large>` if ANY holds: scoped diff/target touches `> 5` files or `> 300` total changed lines (`insertions + deletions` from `git diff --shortstat`), OR spans `>= 2` top-level modules/directories, touches architecture/data model/protocol/concurrency/permissions/state machine logic, or runs an `arena` bakeoff.
    - Pick `<small>` otherwise (`<= 5` files and `<= 300` changed lines within a single module/local fix).

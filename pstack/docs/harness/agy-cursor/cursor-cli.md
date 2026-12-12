@@ -8,9 +8,9 @@ For coordinator-style four-phase orchestration (research, `# planning:`, executi
 
 Configure model seats and planning targets in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`:
 
-- **Single model**: `cursor-cli:<model-id>[@<effort>]` (for example `cursor-cli:claude-opus-5-5@medium`, `cursor-cli:gpt-6.2-astra`, `cursor-cli:gpt-6.2-sol`).
-- **Size-tiered pair for a single panel seat**: `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `cursor-cli:gpt-6.2-astra|gpt-6.2-sol`).
-- **Optional planning header**: `# planning: cursor-cli:claude-opus-5-5@medium` (or another explicit AGY slug or `cursor-cli:` entry).
+- **Single model**: `cursor-cli:<model-id>[@<effort>]` (for example `cursor-cli:<model-id>`, `cursor-cli:<model-id>@<effort>`).
+- **Size-tiered pair for a single panel seat**: `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` (for example `cursor-cli:<large-model>|<small-model>`).
+- **Optional planning header**: `# planning: <planning-model>` (for example `# planning: cursor-cli:<planning-model>[@<effort>]`, or another explicit AGY slug).
 
 ## Recommended `models.md` profile
 
@@ -19,23 +19,23 @@ For a workstation with Cursor CLI (`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/ps
 ```text
 # defaults: 3
 # budget: large (xhigh)
-# planning: cursor-cli:claude-opus-5-5@medium
-feature, refactoring: gemini-4-hydrogen-high
-bug-fix: cursor-cli:gpt-6.2-astra
-perf-issue: gemini-4-neon-high
-hillclimb: gemini-4-neon-high
-judgment and prose: cursor-cli:claude-opus-5-5@medium
-arena runners: gemini-4-neon-high, cursor-cli:gpt-6.2-astra|gpt-6.2-sol
-arena cross-judge pool: gemini-4-neon-high, cursor-cli:gpt-6.2-astra|gpt-6.2-sol
-swarm workers: gemini-4-hydrogen-high
-interrogate reviewers: gemini-4-neon-high, cursor-cli:gpt-6.2-astra|gpt-6.2-sol
+# planning: cursor-cli:<planning-model>
+feature, refactoring: <agy-fast>
+bug-fix: cursor-cli:<large-model>
+perf-issue: <agy-strong>
+hillclimb: <agy-strong>
+judgment and prose: cursor-cli:<planning-model>
+arena runners: <agy-strong>, cursor-cli:<large-model>|<small-model>
+arena cross-judge pool: <agy-strong>, cursor-cli:<large-model>|<small-model>
+swarm workers: <agy-fast>
+interrogate reviewers: <agy-strong>, cursor-cli:<large-model>|<small-model>
 ```
 
 ## Deterministic size threshold for `<large>|<small>`
 
 Resolve every `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` seat deterministically before spawning:
 
-1. **Explicit operator override**: If the operator explicitly asks for `large` / `astra` or `small` / `sol`, use that choice regardless of diff size.
+1. **Explicit operator override**: If the operator explicitly asks for `large` or `small` (or names the matching model tier), use that choice regardless of diff size.
 2. **Automatic threshold (when no explicit override is given)**:
    - Pick `<large>` if ANY holds: scoped diff/target touches `> 5` files or `> 300` total changed lines (`insertions + deletions` from `git diff --shortstat`), OR spans `>= 2` top-level modules/directories, touches architecture/data model/protocol/concurrency/permissions/state machine logic, or runs an `arena` bakeoff.
    - Pick `<small>` otherwise (`<= 5` files and `<= 300` changed lines within a single module/local fix).
