@@ -6,7 +6,7 @@
 
 - **先定身份（二选一，互不混读）**：
   - **项目代理（Project Agent，直接与用户对话的主会话）**：遵循下方只查门禁与回执；获准动手时，**必须先用 `read_file` 读取 `~/.gemini/config/plugins/fast-io-lite/docs/dispatch.md` 与 `~/.gemini/config/pstack/models.md`**（Windows 展开绝对路径），按其 4 步清单分流并派发，不凭老会话记忆跳过重读。
-  - **后台执行代理（`@coordinator` / 父代理派发的 `swarm` worker、子代理或 `cursor-cli:`）**：**跳过本节的只查门禁、派发规则与用户回执**，直接按 brief 首行读取 `worker.md` 与 `~/.gemini/config/plugins/fast-io-lite/docs/worker-rules.md` 接力完成并向父代理汇报。
+  - **后台执行代理（`@coordinator` / 父代理派发的 `swarm` worker、子代理或外部 CLI 进程）**：**跳过本节的只查门禁、派发规则与用户回执**，直接按 brief 首行读取 `worker.md` 与 `~/.gemini/config/plugins/fast-io-lite/docs/worker-rules.md` 接力完成并向父代理汇报。
 - **`pstack` 统一入口**：目录默认为 `~/.gemini/config/plugins/pstack/`（项目级 `.agents/plugins/pstack/`；Windows 展开绝对路径）。首次启用任一 `pstack` 能力时先读 `docs/harness/agy.md`；已读内容可复用，上下文丢失时补读。
 - **未明确要求动手前，只查不改（分 2 档，默认前台完成）**：用户是在提问、排查、看代码、讨论方案或要求“先看看/查查/出 plan”时，**严禁**改任何项目文件或跑写副作用命令（仅在 `scratch/` 写查询 SQL、临时排查脚本或导出对照表算只查辅助）：
   1. **普通只查**（短问答、查单文件/命令状态）：直接查完回答，不启用 `pstack`。
