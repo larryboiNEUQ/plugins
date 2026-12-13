@@ -11,7 +11,42 @@ const SKILLS = join(PSTACK, "skills");
 const KIT = join(ROOT, "cursor-team-kit");
 const GUIDE = "docs/guide";
 const ADAPTER = "docs/harness/agy.md";
-const CURSOR_OVERLAY_DIR = "docs/harness/agy-cursor";
+const OVERLAYS = [
+  {
+    name: "agy-cursor",
+    outRel: "harness/agy-cursor/pstack",
+    srcDir: "docs/harness/agy-cursor",
+    docRel: "docs/harness/agy-cursor/cursor-cli.md",
+    editionLabel: "AGY + Cursor CLI edition",
+    readmeLabel: "Cursor CLI routing",
+    heading: "Cursor CLI routing",
+    tierLine:
+      "3. **[Cursor CLI routing](agy-cursor/cursor-cli.md)**: When " +
+      "`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` contains `cursor-cli:` entries or a " +
+      "`# planning:` header, read [Cursor CLI routing](agy-cursor/cursor-cli.md) before routing roles " +
+      "or running `/pstack:setup-pstack` (preserve `# planning:` headers and validate `cursor-cli:` model IDs " +
+      "against `agent models`). For coordinator-style four-phase orchestration " +
+      "(research, `# planning:`, execution, fresh independent review), use the bundled " +
+      "[/pstack:orchestrator](../../skills/orchestrator/SKILL.md) entry skill.",
+  },
+  {
+    name: "agy-codex",
+    outRel: "harness/agy-codex/pstack",
+    srcDir: "docs/harness/agy-codex",
+    docRel: "docs/harness/agy-codex/codex-cli.md",
+    editionLabel: "AGY + Codex CLI edition",
+    readmeLabel: "Codex CLI routing",
+    heading: "Codex CLI routing",
+    tierLine:
+      "3. **[Codex CLI routing](agy-codex/codex-cli.md)**: When " +
+      "`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` contains `codex-cli:` entries or a " +
+      "`# planning:` header, read [Codex CLI routing](agy-codex/codex-cli.md) before routing roles " +
+      "or running `/pstack:setup-pstack` (preserve `# planning:` headers and validate `codex-cli:` model IDs " +
+      "against `${CODEX_HOME:-~/.codex}/models_cache.json`). For coordinator-style four-phase orchestration " +
+      "(research, `# planning:`, execution, fresh independent review), use the bundled " +
+      "[/pstack:orchestrator](../../skills/orchestrator/SKILL.md) entry skill.",
+  },
+];
 const COMMAND = "node scripts/generate-agy-harness.mjs";
 const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(<?([^\s)>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\)/g;
@@ -55,20 +90,14 @@ const SOURCE_KEYS = new Set(["name", "description", "argument-hint", "disable-mo
 const AGY_NOTICE = (href) =>
   `In Antigravity (AGY), read [the AGY adapter](${href}) before following this skill. ` +
   "It maps Cursor tools, paths, two-tier subagent/swarm delegation, and unsupported features to this host.";
-const agyReadmeNote = (outRel, cursorCliOverlay) =>
+const agyReadmeNote = (outRel, overlay) =>
   `This is the generated native Antigravity (AGY) plugin edition of pstack. ` +
   `Use /pstack:poteto-mode and /pstack:setup-pstack. Install the complete directory from ${outRel} ` +
   `into ~/.gemini/config/plugins/pstack or .agents/plugins/pstack. Personal model choices live outside the plugin ` +
   `in \${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md.` +
-  (cursorCliOverlay
-    ? " Includes the [Cursor CLI & planning routing](docs/harness/agy-cursor/cursor-cli.md) overlay."
+  (overlay
+    ? ` Includes the [${overlay.readmeLabel}](${overlay.docRel}) overlay.`
     : "");
-const CURSOR_CLI_TIER =
-  "3. **[Cursor CLI & planning routing](agy-cursor/cursor-cli.md)**: When " +
-  "`${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` contains `cursor-cli:` entries or a " +
-  "`# planning:` header, read [Cursor CLI & planning routing](agy-cursor/cursor-cli.md) before routing roles " +
-  "or running `/pstack:setup-pstack` (preserve `# planning:` headers and validate `cursor-cli:` model IDs " +
-  "against `agent models`).";
 const AGY_PROMPT_NOTES = {
   "poteto-agent.md":
     "In Antigravity (AGY), read [the AGY adapter](../docs/harness/agy.md) before following these instructions. " +
@@ -122,33 +151,41 @@ function file(path) {
 
 walk(PSTACK);
 walk(KIT);
-const hasOverlaySrc = Boolean(safeStat(join(PSTACK, CURSOR_OVERLAY_DIR))?.isDirectory());
-const hasOverlayOut = Boolean(safeStat(join(ROOT, "harness", "agy-cursor", "pstack")));
-if (hasOverlayOut && !hasOverlaySrc) {
-  console.log(`FAIL Missing pstack/${CURSOR_OVERLAY_DIR} while harness/agy-cursor/pstack exists`);
-  process.exit(1);
-}
 const VARIANTS = [
   {
     name: "agy",
     outRel: "harness/agy/pstack",
     outDir: join(ROOT, "harness", "agy", "pstack"),
-    cursorCliOverlay: false,
+    overlay: null,
   },
-  ...(hasOverlaySrc
-    ? [
-        {
-          name: "agy-cursor",
-          outRel: "harness/agy-cursor/pstack",
-          outDir: join(ROOT, "harness/agy-cursor", "pstack"),
-          cursorCliOverlay: true,
-        },
-      ]
-    : []),
 ];
+for (const overlay of OVERLAYS) {
+  const outDir = join(ROOT, overlay.outRel);
+  const hasOverlaySrc = Boolean(safeStat(join(PSTACK, overlay.srcDir))?.isDirectory());
+  const hasOverlayOut = Boolean(safeStat(outDir));
+  if (hasOverlayOut && !hasOverlaySrc) {
+    console.log(`FAIL Missing pstack/${overlay.srcDir} while ${overlay.outRel} exists`);
+    process.exit(1);
+  }
+  if (hasOverlaySrc) {
+    VARIANTS.push({
+      name: overlay.name,
+      outRel: overlay.outRel,
+      outDir,
+      overlay,
+    });
+  }
+}
 for (const variant of VARIANTS) if (safeStat(variant.outDir)) walk(variant.outDir);
 
 const skills = readdirSync(SKILLS).filter((name) => existsSync(join(SKILLS, name, "SKILL.md")));
+
+function listOverlaySkills(overlay) {
+  if (!overlay) return [];
+  const dir = join(PSTACK, overlay.srcDir, "skills");
+  if (!safeStat(dir)?.isDirectory()) return [];
+  return readdirSync(dir).filter((name) => existsSync(join(dir, name, "SKILL.md")));
+}
 
 function classify(skill, root = SKILLS, others = skills) {
   const dir = join(root, skill);
@@ -294,6 +331,21 @@ for (const skill of [...skills.filter((name) => !EXCLUDE.has(name)), ...KIT_SKIL
   const root = isKit ? join(KIT, "skills") : SKILLS;
   agyFrontmatter(readFileSync(join(root, skill, "SKILL.md"), "utf8"), `skills/${skill}`, problems, isKit);
 }
+for (const variant of VARIANTS) {
+  if (!variant.overlay) continue;
+  const overlaySkillsDir = join(PSTACK, variant.overlay.srcDir, "skills");
+  for (const skill of listOverlaySkills(variant.overlay)) {
+    const label = `${variant.overlay.srcDir}/skills/${skill}`;
+    const text = readFileSync(join(overlaySkillsDir, skill, "SKILL.md"), "utf8");
+    const frontmatter = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+    const name = frontmatter.match(/^name:(.*)$/m)?.[1].trim().replace(/^(["'])(.*)\1$/, "$2");
+    if (name !== skill) problems.push(`${label}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
+    if (!SKILL_NAME.test(skill) || skill.length > 64) {
+      problems.push(`${label} is not lowercase words joined by hyphens, at most 64 characters`);
+    }
+    agyFrontmatter(text, label, problems, false);
+  }
+}
 for (const agentFile of ["poteto-agent.md", "comment-sicko.md"]) {
   agyAgent(agentFile, problems);
 }
@@ -312,12 +364,12 @@ function has(files, path) {
   return files.has(path) || [...files.keys()].some((key) => key.startsWith(`${path}/`));
 }
 
-function injectCursorCliOverlay(adapterText) {
-  const targeted = adapterText.replaceAll("harness/agy/pstack", "harness/agy-cursor/pstack");
+function injectOverlay(adapterText, overlay) {
+  const targeted = adapterText.replaceAll("harness/agy/pstack", overlay.outRel);
   if (/^2\. \*\*Native `swarm`[^\n]*\n/m.test(targeted)) {
-    return targeted.replace(/^(2\. \*\*Native `swarm`[^\n]*\n)/m, `$1${CURSOR_CLI_TIER}\n`);
+    return targeted.replace(/^(2\. \*\*Native `swarm`[^\n]*\n)/m, `$1${overlay.tierLine}\n`);
   }
-  return `${targeted.trimEnd()}\n\n## Cursor CLI & planning routing\n\n${CURSOR_CLI_TIER}\n`;
+  return `${targeted.trimEnd()}\n\n## ${overlay.heading}\n\n${overlay.tierLine}\n`;
 }
 
 function buildVariant(variant) {
@@ -361,14 +413,26 @@ function buildVariant(variant) {
   for (const path of walk(join(PSTACK, GUIDE))) {
     put(`${GUIDE}/${rel(join(PSTACK, GUIDE), path)}`, rel(ROOT, path));
   }
-  if (variant.cursorCliOverlay) {
+  const overlaySkills = listOverlaySkills(variant.overlay);
+  if (variant.overlay) {
     put(ADAPTER, `pstack/${ADAPTER}`, {
-      bytes: Buffer.from(injectCursorCliOverlay(readFileSync(join(PSTACK, ADAPTER), "utf8"))),
+      bytes: Buffer.from(injectOverlay(readFileSync(join(PSTACK, ADAPTER), "utf8"), variant.overlay)),
       executable: false,
     });
-    const cursorExtras = join(PSTACK, CURSOR_OVERLAY_DIR);
-    if (safeStat(cursorExtras)?.isDirectory()) {
-      for (const path of walk(cursorExtras)) put(rel(PSTACK, path), rel(ROOT, path));
+    const overlayExtras = join(PSTACK, variant.overlay.srcDir);
+    const overlaySkillsDir = join(overlayExtras, "skills");
+    if (safeStat(overlayExtras)?.isDirectory()) {
+      for (const path of walk(overlayExtras)) {
+        if (path === overlaySkillsDir || path.startsWith(`${overlaySkillsDir}/`) || path.startsWith(`${overlaySkillsDir}\\`)) {
+          continue;
+        }
+        put(rel(PSTACK, path), rel(ROOT, path));
+      }
+    }
+    for (const skill of overlaySkills) {
+      for (const path of walk(join(overlaySkillsDir, skill))) {
+        put(`skills/${skill}/${rel(join(overlaySkillsDir, skill), path)}`, rel(ROOT, path));
+      }
     }
   } else {
     put(ADAPTER, `pstack/${ADAPTER}`);
@@ -393,7 +457,7 @@ function buildVariant(variant) {
   const manifest = {
     name: "pstack",
     version: plugin.version,
-    description: variant.cursorCliOverlay ? `${baseDescription} (AGY + Cursor CLI edition)` : baseDescription,
+    description: variant.overlay ? `${baseDescription} (${variant.overlay.editionLabel})` : baseDescription,
     author: plugin.author ?? { name: "Lauren Tan" },
     homepage: plugin.homepage ?? "https://github.com/cursor/plugins/tree/main/pstack",
     repository: plugin.repository ?? "https://github.com/cursor/plugins",
@@ -405,7 +469,7 @@ function buildVariant(variant) {
     executable: false,
   });
 
-  for (const skill of [...skills.filter((name) => !EXCLUDE.has(name)), ...KIT_SKILLS]) {
+  for (const skill of [...skills.filter((name) => !EXCLUDE.has(name)), ...KIT_SKILLS, ...overlaySkills]) {
     const isKit = KIT_SKILLS.includes(skill);
     const emitted = `skills/${skill}/SKILL.md`;
     const entry = files.get(emitted);
@@ -422,7 +486,7 @@ function buildVariant(variant) {
     entry.bytes = Buffer.from(
       insertAfterH1(
         entry.bytes.toString("utf8"),
-        emitted === "README.md" ? `${notice}\n\n${agyReadmeNote(variant.outRel, variant.cursorCliOverlay)}` : notice,
+        emitted === "README.md" ? `${notice}\n\n${agyReadmeNote(variant.outRel, variant.overlay)}` : notice,
       ),
     );
   }
@@ -465,7 +529,7 @@ function buildVariant(variant) {
       }
     }
   }
-  return { variant, rendered, errors, dangling };
+  return { variant, rendered, errors, dangling, overlaySkillsCount: overlaySkills.length };
 }
 
 const built = VARIANTS.map(buildVariant);
@@ -494,13 +558,15 @@ if (process.argv.includes("--check")) {
   if (anyDrifted) process.exit(1);
 } else {
   const noticed = skills.filter((name) => !EXCLUDE.has(name)).length + KIT_SKILLS.length;
-  for (const { variant, rendered } of built) {
+  for (const { variant, rendered, overlaySkillsCount } of built) {
     rmSync(variant.outDir, { recursive: true, force: true });
     for (const [path, { bytes, executable }] of rendered) {
       mkdirSync(dirname(join(variant.outDir, path)), { recursive: true });
       writeFileSync(join(variant.outDir, path), bytes);
       chmodSync(join(variant.outDir, path), executable ? 0o755 : 0o644);
     }
-    console.log(`${variant.outRel}: ${skills.length} skills, ${noticed} SKILL.md files with the adapter line`);
+    console.log(
+      `${variant.outRel}: ${skills.length + overlaySkillsCount} skills, ${noticed + overlaySkillsCount} SKILL.md files with the adapter line`,
+    );
   }
 }
