@@ -55,7 +55,10 @@ Measure scope before spawning and report which branch (`large` or `small`) fired
 
 ## `setup-pstack` validation
 
-When configuring or validating `cursor-cli:` entries (including both halves of `<large>|<small>` pairs) in `/pstack:setup-pstack`:
-
-- Validate every `cursor-cli:` model ID against `agent models`.
-- Preserve `# planning:` header lines in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`.
+- **First-time initialization** (when `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` does not yet exist):
+  - Probe live Cursor CLI models via `agent models`.
+  - If `agent models` succeeds, default the proposal to the `Recommended models.md profile` role split above filled with verified live AGY slugs and `cursor-cli:` models matched to the chosen budget (including `# planning:`), while still offering a pure-AGY option via `ask_question` before writing.
+  - If `agent` is unavailable or unauthenticated, state that in one line and fall back to native AGY defaults.
+- **Validation and updates** (when configuring or updating `cursor-cli:` entries, including both halves of `<large>|<small>` pairs):
+  - Validate every `cursor-cli:` model ID against `agent models`.
+  - Preserve `# planning:` header lines in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`.
