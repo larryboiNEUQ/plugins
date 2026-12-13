@@ -56,7 +56,10 @@ Measure scope before spawning and report which branch (`large` or `small`) fired
 
 ## `setup-pstack` validation
 
-When configuring or validating `codex-cli:` entries (including both halves of `<large>|<small>` pairs) in `/pstack:setup-pstack`:
-
-- Validate every `codex-cli:` model ID and optional `@<effort>` against `${CODEX_HOME:-~/.codex}/models_cache.json` (`models[].slug` and `supported_reasoning_levels[].effort`) and verify `codex --version` succeeds.
-- Preserve `# planning:` header lines in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` and validate its target (native AGY slug via `swarm(action: "models", all: true)` or `agy models`, valid role key, or valid `codex-cli:` entry).
+- **First-time initialization** (when `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` does not yet exist):
+  - Probe live Codex CLI availability via `codex --version` and `${CODEX_HOME:-~/.codex}/models_cache.json`.
+  - If both succeed with usable models, default the proposal to the `Recommended models.md profile` role split above filled with verified live AGY slugs and `codex-cli:` models matched to the chosen budget (including `# planning:`), while still offering a pure-AGY option via `ask_question` before writing.
+  - If `codex` is unavailable or unconfigured, state that in one line and fall back to native AGY defaults.
+- **Validation and updates** (when configuring or updating `codex-cli:` entries, including both halves of `<large>|<small>` pairs):
+  - Validate every `codex-cli:` model ID and optional `@<effort>` against `${CODEX_HOME:-~/.codex}/models_cache.json` (`models[].slug` and `supported_reasoning_levels[].effort`) and verify `codex --version` succeeds.
+  - Preserve `# planning:` header lines in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` and validate its target (native AGY slug via `swarm(action: "models", all: true)` or `agy models`, valid role key, or valid `codex-cli:` entry).
