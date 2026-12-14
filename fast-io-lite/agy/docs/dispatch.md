@@ -27,14 +27,14 @@
 
 ## Step 4：填 brief 模板与三条防呆
 
-brief 按下方 6 要素精简编写（必须写明 `起始阶段`，缺省默认 `Phase 1`，不私自省略规划）：
+brief 只写 What，按下方 6 要素编写、宜 ≤ 1,500 字符（必须写明 `起始阶段`，缺省默认 `Phase 1`，不私自省略规划）；仓库里查得到的代码逻辑、文件内部细节与实现步骤留给后台自行探索判断，仅 `Phase 3` 写入已逐字定死的改法：
 
 ```text
 Read <pstack>/skills/poteto-mode/worker.md and <fast-io-lite>/docs/worker-rules.md before anything else.
 Also read: <目标 SKILL.md 路径>, <pstack>/docs/harness/agy.md, ~/.gemini/config/pstack/models.md
-- 目标与已拍板结论：<一句话目标 + 已确认约束>
+- 目标与已拍板结论：<一句话目标 + 已确认约束 + 入口指针（仓库内文件/符号名）>
 - 起始阶段：<Phase 1（完整调研+规划+实施+评审） | Phase 2（跳过调研，保留 # planning:） | Phase 3（改法已逐字定死，直接写码+测试+评审）>
-- 唯一可写边界：<worktree 路径 / 分支名 / 禁止触碰范围>
+- 仓库根与可写边界：<目标项目仓库根 / worktree 路径 / 分支名 / 禁止触碰范围>
 - 验收命令与回传要求：<具体测试/校验命令>；回传 Verdict、分支/SHA、真实命令输出、实际调用的全部真实模型名。
 ```
 
