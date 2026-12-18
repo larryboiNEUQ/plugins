@@ -96,9 +96,22 @@ $dispatchPatterns = @(
     @{ Name = 'tool-arg-cache'; Regex = 'action:|TypeName:|run_in_background:|isolation:|readonly:|EnableMCPTools' }
 )
 
+$coreNoPstackPatterns = @(
+    @{ Name = 'removed-pstack-binding'; Regex = 'poteto-mode|poteto-help|/pstack:|worker\.md|\[\u8f6e\u6b21:|\[pstack(?::|\u8c03\u7528\u6a21\u578b:)|pstack\x60?\s*\u7edf\u4e00\u5165\u53e3|\u8f6e\u6b21\u56de\u6267|\u8d77\u59cb\u9636\u6bb5|4 \u6b65\u6e05\u5355' }
+)
+
 $dispatchFiles = @(
     'agy/docs/dispatch.md'
     'cursor/docs/dispatch.md'
+)
+
+$coreNoPstackFiles = @(
+    'agy/rules/AGENTS.md'
+    'agy/docs/dispatch.md'
+    'agy/docs/worker-rules.md'
+    'cursor/rules/fast-io-lite.mdc'
+    'cursor/docs/dispatch.md'
+    'cursor/docs/worker-rules.md'
 )
 
 $rxOptions = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
@@ -111,6 +124,9 @@ foreach ($rel in $antiRotFiles) {
     $patterns = @($commonPatterns)
     if ($rel -in $dispatchFiles) {
         $patterns += $dispatchPatterns
+    }
+    if ($rel -in $coreNoPstackFiles) {
+        $patterns += $coreNoPstackPatterns
     }
 
     for ($i = 0; $i -lt $lines.Length; $i++) {
@@ -126,9 +142,8 @@ foreach ($rel in $antiRotFiles) {
 
 # 2b. Contract marker scan
 $contractMarkers = @(
-    @{ Name = 'repo-root-slot';   Regex = '\u4ed3\u5e93\u6839\u4e0e\u53ef\u5199\u8fb9\u754c\uff1a'; Files = $dispatchFiles; Fix = 'restore the repo-root field in the Step 4 brief template' }
-    @{ Name = 'start-phase-slot'; Regex = '\u8d77\u59cb\u9636\u6bb5\uff1a'; Files = $dispatchFiles; Fix = 'restore the start-phase field in the Step 4 brief template' }
-    @{ Name = 'what-only-brief';  Regex = '\u53ea\u5199 What'; Files = $dispatchFiles; Fix = 'restore the What-only rule above the Step 4 brief template' }
+    @{ Name = 'repo-root-slot';   Regex = '\u4ed3\u5e93\u6839\u4e0e\u53ef\u5199\u8fb9\u754c\uff1a'; Files = $dispatchFiles; Fix = 'restore the repo-root field in the Block 2 brief template' }
+    @{ Name = 'what-only-brief';  Regex = '\u53ea\u5199 What'; Files = $dispatchFiles; Fix = 'restore the What-only rule above the Block 2 brief template' }
     @{ Name = 'repo-anchor';      Regex = '\u4ed3\u5e93\u6839'; Files = @('agy/rules/AGENTS.md', 'cursor/rules/fast-io-lite.mdc', 'agy/docs/worker-rules.md', 'cursor/docs/worker-rules.md'); Fix = 'restore the repo-root anchor clause (section 0 Project Agent bullet / worker rule 1)' }
     @{ Name = 'repo-anchor-rule'; Regex = '\*\*Repo anchor\*\*:[^\r\n]*target repo root'; Files = @('cursor/skills/orchestrator/SKILL.md'); Fix = 'restore the Repo anchor bullet under Precedence and scope' }
     @{ Name = 'brief-contract';   Regex = '\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*target repo root[^\r\n]*start phase'; Files = @('cursor/skills/orchestrator/SKILL.md'); Fix = 'restore What-only, target repo root, and start phase in Worker brief contract' }
