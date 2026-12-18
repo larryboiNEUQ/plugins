@@ -3,24 +3,23 @@
 获准动手（如“开始做 / 动手改 / 开分支实施 / 按这个做”）时按以下 4 步执行；做完或派完后项目代理立即回到自由态，可自由切回只查讨论或不同模式的下一项任务（**按任务绑定，不锁死整场会话**）。
 
 ## Step 1：确认模型表
-核对刚刚读取的 `~/.gemini/config/pstack/models.md`，具体模型名一律以该文件为准。
+核对刚刚读取的 `models.md`（默认 `~/.gemini/config/pstack/models.md`，若设置了 `AGY_PSTACK_CONFIG_DIR` 则取 `<AGY_PSTACK_CONFIG_DIR>/models.md`），具体模型名一律以该文件为准。
 
 ## Step 2：按任务性质二选一
-若当前 `pstack` 缺少 `skills/orchestrator/SKILL.md`，统一回落 `/pstack:poteto-mode`。
 
 | 档位 | 适用任务 | 执行方式 |
 |---|---|---|
 | **轻量 / 日常 → `/pstack:poteto-mode`** | 1–2 文件局部小改、已有 `VERIFIED` 分支小追改（核心逻辑追改可顺手补 1 轮 `small` 单席评审）、非代码/数据/配置/文档/Issue 维护、单点明确任务 | 原则 + 真实验证，不强制外调规划和双席评审 |
-| **复杂 / 新分支 → `/pstack:orchestrator`** | 新开分支的核心代码/口径改动、跨模块改动、架构/接口/状态流设计、疑难 bug 复现排查，或用户显式指定 `/orchestrator` | 四阶段闭环（按 brief 的 `起始阶段` 切入，含独立评审直到 `VERIFIED`） |
+| **复杂 / 新分支 → `/fast-io-lite:orchestrator`（本插件 `skills/orchestrator/SKILL.md`）** | 新开分支的核心代码/口径改动、跨模块改动、架构/接口/状态流设计、疑难 bug 复现排查，或用户显式指定 `/orchestrator` | 四阶段闭环（按 brief 的 `起始阶段` 切入，含独立评审直到 `VERIFIED`） |
 
 - **默认后台，指定才前台**：获准动手后默认派发后台执行代理并立刻把主对话还给用户；仅当用户明确要求“前台直做 / 在主对话做”时才前台执行（建单条 Issue、纯 git 维护等秒级单步可顺手前台完成）。
 - **省上下文分工**：派后台时，项目代理**不提前读取**执行 `SKILL.md`，只把路径写进 brief 交后台读；仅前台直做时项目代理才自己读对应 `SKILL.md`、playbook 与适用原则文件。
 
 ## Step 3：工具与模型路由
-按 `models.md` 的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由（`/pstack:orchestrator` 走左项，`/pstack:poteto-mode` 走右项；缺该行时复杂任务继承主模型、简单任务回落 `swarm workers`）：
+按 `models.md` 的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由（`/fast-io-lite:orchestrator` 走左项，`/pstack:poteto-mode` 走右项；缺该行时复杂任务继承主模型、简单任务回落 `swarm workers`）：
 
 1. **首选**：原生 `swarm` 派发（指定精确模型与合适工作区）。
-2. **外部 CLI 候选切换**：首项限流/不可用或用户指定外部 CLI 候选时，按逗号顺序切换，并遵循当前 `pstack` 的 `docs/harness/agy.md` 所指引的对应外部 CLI harness 执行契约。
+2. **外部 CLI 按前缀路由**：首项限流/不可用或用户指定外部 CLI 候选（或角色带 `<prefix>:` 前缀，如 `codex-cli:`、`cursor-cli:`）时，按逗号顺序切换，并按前缀按需读取当前已加载插件目录 `<fast-io-lite>`（默认 `~/.gemini/config/plugins/fast-io-lite`，若通过 `--agy-plugin-dir` 安装至自定义目录则取实际安装根；Windows 展开绝对路径）自带的 `docs/external-cli/<prefix>.md` 执行；原生 `pstack` 能力（`poteto-mode`、`interrogate`、`worker.md` 等）仍按需参考单宿主 `<pstack>/docs/harness/agy.md`。
 3. **透明说明**：实际模型与首选不一致时，必须在派发回报里明说原因与实际模型。
 4. **纯只读检索**：继续用只读 `research` subagent，不占 `swarm` 名册。
 5. **含 MCP 后台任务**：`swarm` 无 MCP 权限，改走开启 MCP 的 subagent 派发（常规选轻量档，复杂继承主模型），派发时说明实际模型。
@@ -31,7 +30,7 @@ brief 只写 What，按下方 6 要素编写、宜 ≤ 1,500 字符（必须写�
 
 ```text
 Read <pstack>/skills/poteto-mode/worker.md and <fast-io-lite>/docs/worker-rules.md before anything else.
-Also read: <目标 SKILL.md 路径>, <pstack>/docs/harness/agy.md, ~/.gemini/config/pstack/models.md
+Also read: <目标 SKILL.md 绝对路径（如 <fast-io-lite>/skills/orchestrator/SKILL.md 或 <pstack>/skills/poteto-mode/SKILL.md）>, <pstack>/docs/harness/agy.md, <已解析的 models.md 绝对路径>
 - 目标与已拍板结论：<一句话目标 + 已确认约束 + 入口指针（仓库内文件/符号名）>
 - 起始阶段：<Phase 1（完整调研+规划+实施+评审） | Phase 2（跳过调研，保留 # planning:） | Phase 3（改法已逐字定死，直接写码+测试+评审）>
 - 仓库根与可写边界：<目标项目仓库根 / worktree 路径 / 分支名 / 禁止触碰范围>
