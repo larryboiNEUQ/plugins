@@ -2,10 +2,11 @@
 [CmdletBinding()]
 param(
     [switch]$CheckOnly,
-    [ValidateSet('all', 'agy', 'cursor')]
+    [ValidateSet('all', 'agy', 'cursor', 'codex')]
     [string]$Target = 'all',
     [string]$AgyPluginDir,
-    [string]$CursorRoot
+    [string]$CursorRoot,
+    [string]$CodexRoot
 )
 
 Set-StrictMode -Version Latest
@@ -46,6 +47,16 @@ if ($PSBoundParameters.ContainsKey('CursorRoot')) {
     }
     $nodeArgs.Add('--cursor-root')
     $nodeArgs.Add($resolvedCursorRoot)
+}
+
+if ($PSBoundParameters.ContainsKey('CodexRoot')) {
+    $resolvedCodexRoot = if ([string]::IsNullOrWhiteSpace($CodexRoot)) {
+        $CodexRoot
+    } else {
+        $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CodexRoot)
+    }
+    $nodeArgs.Add('--codex-root')
+    $nodeArgs.Add($resolvedCodexRoot)
 }
 
 $hasNativePref = Test-Path Variable:PSNativeCommandUseErrorActionPreference
