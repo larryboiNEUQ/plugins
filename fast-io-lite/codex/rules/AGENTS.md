@@ -5,8 +5,8 @@
 ## 0. 身份分流与行动门禁
 
 - **先定身份（二选一，互不混读）**：
-  - **项目代理（Project Agent，直接与用户对话的 Codex 主会话）**：遵循下方只查门禁；获准动手时，**必须先读取 `${CODEX_HOME:-~/.codex}/fast-io-lite/dispatch.md`（默认 `~/.codex/fast-io-lite/dispatch.md`）与 `${CODEX_HOME:-~/.codex}/pstack-models.md`（默认 `~/.codex/pstack-models.md`）**（Windows 展开绝对路径），按其派发，不凭老会话记忆跳过重读。派任何后台代理（含只读调研、规划、评审）时，工作目录锚定目标项目仓库根，worktree 建在该仓库内 `.worktrees/` 或约定目录；目标仓库不明先问用户。
-  - **后台执行代理（父代理派发的 subagent，或由其他宿主经外部 CLI `codex exec` 唤起的隔离进程）**：**跳过本节的只查门禁与派发规则**，直接按 brief 首行绝对路径读取 `worker-rules.md` 接力完成并向父代理汇报。
+  - **项目代理（Project Agent，直接与用户对话的 Codex 主会话）**：遵循下方只查门禁；获准动手时，**必须先读取 `${CODEX_HOME:-~/.codex}/fast-io-lite/dispatch.md`（默认 `~/.codex/fast-io-lite/dispatch.md`）与 `${CODEX_HOME:-~/.codex}/pstack-models.md`（默认 `~/.codex/pstack-models.md`）**（Windows 展开绝对路径），按其派发，不凭老会话记忆跳过重读。派任何后台代理或外部 CLI（含只读调研、规划、评审）时，工作目录锚定目标项目仓库根，worktree 建在该仓库内 `.worktrees/` 或约定目录；目标仓库不明先问用户。
+  - **后台执行代理（父代理派发的 subagent，或由其他宿主经外部 CLI 唤起的隔离进程）**：**跳过本节的只查门禁与派发规则**，直接按 brief 首行绝对路径读取 `worker-rules.md` 接力完成并向父代理汇报。
 - **未明确要求动手前，只查不改（默认前台完成）**：用户是在提问、排查、看代码、讨论方案或要求“先看看/查查/出 plan”时，**严禁**使用 `apply_patch`、写文件命令或任何带写副作用的 Shell/MCP 操作改项目文件（仅在临时目录或 `scratch/` 写查询 SQL、临时排查脚本或导出对照表算只查辅助）；需要并行只读检索时可按需派只读 subagent（brief 明令禁写并事后核对 `git status`），全程不改项目文件。
 - **合并与清理分支门禁**：合并分支默认走远端 PR/MR（兼容 GitHub PR 与 GitLab MR），仅在用户明确要求本地直合并时才本地合并；清理旧分支默认先打 `archive/<分支名>` tag 并核对已推远端，再删本地与远端分支。
 

@@ -7,8 +7,8 @@
 - **默认后台，指定才前台**：获准动手后默认派发后台执行代理并立刻把主对话还给用户；仅当用户明确要求“前台直做 / 在主对话做”时才前台执行（建单条 Issue、纯 git 维护等秒级单步可顺手前台完成）。
 - **直读现成模型表与自主编排**：核对刚刚读取的 `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`（不复制新表），具体模型名一律以该文件为准。按其中的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由主后台模型（复杂/跨模块/高风险任务走左项，轻量/常规局部改动走右项；缺该行时复杂任务继承主模型、简单任务回落 `swarm workers`）。后台代理直接参考该模型表的角色配置，按任务复杂度自主编排调研、规划、实现、验证与独立复核闭环；仅当用户显式调用 `/fast-io-lite:orchestrator` 时，才在 brief 中附带当前插件自带的 `skills/orchestrator/SKILL.md`（默认 `~/.gemini/config/plugins/fast-io-lite/skills/orchestrator/SKILL.md`，派后台时不提前预读，前台直做时才读）。
 - **跨 harness 工具路由**：
-  1. **按候选顺序解析执行载体**：从 `# orchestrator:` 当前候选出发——若为原生 AGY 模型名，首选原生 `swarm` 派发（指定精确模型与合适工作区）；若当前候选带 `<prefix>:` 前缀（如 `codex-cli:`、`cursor-cli:`），直接按前缀按需读取当前插件自带的 `docs/external-cli/<prefix>.md`（默认 `~/.gemini/config/plugins/fast-io-lite/docs/external-cli/<prefix>.md`，不预读未命中的 CLI 文档，不依赖其他插件文档）并按该契约执行。
-  2. **限流与不可用降级**：仅当当前候选限流或不可用时，才按逗号顺序切换到下一个候选（切换后同样按其是否带 `<prefix>:` 前缀选择原生 `swarm` 或对应 `docs/external-cli/<prefix>.md`）。
+  1. **按候选顺序解析执行载体**：从 `# orchestrator:` 当前候选出发——若为原生 AGY 模型名，首选原生 `swarm` 派发（指定精确模型与合适工作区）；若当前候选带外部 CLI 前缀（`codex-cli:` 对应 `docs/external-cli/codex-cli.md`，`cursor-cli:` 对应 `docs/external-cli/cursor-cli.md`，默认 `~/.gemini/config/plugins/fast-io-lite/docs/external-cli/<prefix>.md`，不预读未命中文档，不依赖其他插件文档），按需读取对应契约并通过本机命令执行。
+  2. **限流与不可用降级（含失败透传）**：仅当当前候选限流或不可用时，才按逗号顺序切换到下一个候选（切换后同样按其是否带 `<prefix>:` 前缀选择原生 `swarm` 或对应 `docs/external-cli/<prefix>.md`）；外部 CLI 不可用或执行失败时原样保留错误信息，无可用后续候选时征得用户同意再切替代模型。
   3. **透明说明**：实际模型与首选不一致时，必须在派发回报里明说原因与实际模型。
   4. **纯只读检索**：继续用只读 `research` subagent，不占 `swarm` 名册。
   5. **含 MCP 后台任务**：`swarm` 无 MCP 权限，改走开启 MCP 的 subagent 派发（常规选轻量档，复杂继承主模型），派发时说明实际模型。

@@ -130,6 +130,30 @@ function pathExists(fullPath) {
   }
 }
 
+function findNestedNamedEntries(baseDir, targetName) {
+  const hits = [];
+  if (!pathExists(baseDir)) return hits;
+  const walk = (currentDir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(currentDir, entry.name);
+      if (entry.name.toLowerCase() === targetName.toLowerCase()) {
+        hits.push(full);
+      }
+      if (entry.isDirectory()) {
+        walk(full);
+      }
+    }
+  };
+  walk(baseDir);
+  return hits;
+}
+
 function canonicalPath(targetPath) {
   const resolved = path.resolve(targetPath);
   const trailing = [];
@@ -395,12 +419,13 @@ function main() {
 
   // 1. Required files, forbidden paths, and manifest JSON checks
   const requiredFiles = [
+    'shared/external-cli/agy-cli.md',
+    'shared/external-cli/codex-cli.md',
+    'shared/external-cli/cursor-cli.md',
     'agy/plugin.json',
     'agy/rules/AGENTS.md',
     'agy/docs/dispatch.md',
     'agy/docs/worker-rules.md',
-    'agy/docs/external-cli/codex-cli.md',
-    'agy/docs/external-cli/cursor-cli.md',
     'agy/skills/orchestrator/SKILL.md',
     'cursor/.cursor-plugin/plugin.json',
     'cursor/rules/fast-io-lite.mdc',
@@ -421,14 +446,27 @@ function main() {
   }
 
   const forbiddenPaths = [
+    'agy/docs/external-cli',
+    'agy/external-cli',
     'cursor/docs/external-cli',
     'cursor/external-cli',
     'codex/docs/external-cli',
     'codex/external-cli',
   ];
+  const reportedForbidden = new Set();
   for (const rel of forbiddenPaths) {
     if (pathExists(path.join(rootDir, rel))) {
+      reportedForbidden.add(rel);
       addError(`Forbidden path exists: ${rel}`);
+    }
+  }
+  for (const hostDir of ['agy', 'cursor', 'codex']) {
+    for (const hit of findNestedNamedEntries(path.join(rootDir, hostDir), 'external-cli')) {
+      const rel = path.relative(rootDir, hit).split(path.sep).join('/');
+      if (!reportedForbidden.has(rel)) {
+        reportedForbidden.add(rel);
+        addError(`Forbidden nested external-cli path exists under host source tree: ${rel}`);
+      }
     }
   }
 
@@ -452,11 +490,12 @@ function main() {
 
   // 2. Anti-rot regex scan
   const allDocFiles = [
+    'shared/external-cli/agy-cli.md',
+    'shared/external-cli/codex-cli.md',
+    'shared/external-cli/cursor-cli.md',
     'agy/rules/AGENTS.md',
     'agy/docs/dispatch.md',
     'agy/docs/worker-rules.md',
-    'agy/docs/external-cli/codex-cli.md',
-    'agy/docs/external-cli/cursor-cli.md',
     'agy/skills/orchestrator/SKILL.md',
     'cursor/rules/fast-io-lite.mdc',
     'cursor/docs/dispatch.md',
@@ -473,6 +512,12 @@ function main() {
     'cursor/docs/dispatch.md',
     'codex/docs/dispatch.md',
   ]);
+  const agyDocFiles = new Set([
+    'agy/rules/AGENTS.md',
+    'agy/docs/dispatch.md',
+    'agy/docs/worker-rules.md',
+    'agy/skills/orchestrator/SKILL.md',
+  ]);
   const cursorDocFiles = new Set([
     'cursor/rules/fast-io-lite.mdc',
     'cursor/docs/dispatch.md',
@@ -486,10 +531,18 @@ function main() {
     'codex/skills/orchestrator/SKILL.md',
   ]);
   const externalCliFiles = new Set([
-    'agy/docs/external-cli/codex-cli.md',
-    'agy/docs/external-cli/cursor-cli.md',
+    'shared/external-cli/agy-cli.md',
+    'shared/external-cli/codex-cli.md',
+    'shared/external-cli/cursor-cli.md',
   ]);
-  const agyCoreFiles = new Set(['agy/rules/AGENTS.md', 'agy/docs/worker-rules.md']);
+  const coreRuleAndWorkerFiles = new Set([
+    'agy/rules/AGENTS.md',
+    'agy/docs/worker-rules.md',
+    'cursor/rules/fast-io-lite.mdc',
+    'cursor/docs/worker-rules.md',
+    'codex/rules/AGENTS.md',
+    'codex/docs/worker-rules.md',
+  ]);
 
   const commonPatterns = [
     {
@@ -516,30 +569,39 @@ function main() {
     },
     {
       name: 'dispatch-cli-flag-leak',
-      regex: /--permission-mode|codex\s+exec|--prompt-file/i,
+      regex:
+        /--permission-mode|codex\s+exec|--prompt-file|--disable-slash-commands|--dangerously-skip-permissions|\bagy\s+-p\b|\bagent\s+-p\b/i,
+    },
+  ];
+
+  const agyOnlyPatterns = [
+    {
+      name: 'agy-self-cli-leak',
+      regex: /\bagy-cli\b/i,
     },
   ];
 
   const cursorOnlyPatterns = [
     {
-      name: 'cursor-external-cli-leak',
-      regex: /external-cli|cursor-cli|codex-cli|--permission-mode/i,
+      name: 'cursor-self-cli-leak',
+      regex: /\bcursor-cli\b/i,
     },
   ];
 
   const codexOnlyPatterns = [
     {
-      name: 'codex-external-cli-leak',
-      regex: /external-cli|cursor-cli|codex-cli|--permission-mode|--prompt-file/i,
+      name: 'codex-self-cli-leak',
+      regex: /\bcodex-cli\b/i,
     },
   ];
 
   const externalCliPatterns = [{ name: 'overlay-wording', regex: /\boverlay\b/i }];
 
-  const agyCorePatterns = [
+  const coreRuleAndWorkerPatterns = [
     {
       name: 'core-cli-flag-leak',
-      regex: /--permission-mode|codex\s+exec|--prompt-file/i,
+      regex:
+        /--permission-mode|codex\s+exec|--prompt-file|--disable-slash-commands|--dangerously-skip-permissions|\bagy\s+-p\b|\bagent\s+-p\b/i,
     },
   ];
 
@@ -549,20 +611,36 @@ function main() {
 
     const patterns = [...commonPatterns];
     if (dispatchFiles.has(rel)) patterns.push(...dispatchPatterns);
+    if (agyDocFiles.has(rel)) patterns.push(...agyOnlyPatterns);
     if (cursorDocFiles.has(rel)) patterns.push(...cursorOnlyPatterns);
     if (codexDocFiles.has(rel)) patterns.push(...codexOnlyPatterns);
     if (externalCliFiles.has(rel)) patterns.push(...externalCliPatterns);
-    if (agyCoreFiles.has(rel)) patterns.push(...agyCorePatterns);
-    if (rel === 'agy/docs/external-cli/codex-cli.md') {
+    if (coreRuleAndWorkerFiles.has(rel)) patterns.push(...coreRuleAndWorkerPatterns);
+    if (rel === 'agy/skills/orchestrator/SKILL.md') {
       patterns.push({
-        name: 'cross-cli-leak',
-        regex: /cursor-cli|--permission-mode|--prompt-file/i,
+        name: 'agy-broken-relative-external-cli-link',
+        regex: /\.\.\/\.\.\/docs\/external-cli\//,
       });
     }
-    if (rel === 'agy/docs/external-cli/cursor-cli.md') {
+    if (rel === 'shared/external-cli/agy-cli.md') {
       patterns.push({
         name: 'cross-cli-leak',
-        regex: /codex-cli|codex\s+exec|-s\s+read-only|-s\s+workspace-write/i,
+        regex:
+          /\b(?:codex-cli|cursor-cli)\b|codex\s+exec|-s\s+read-only|-s\s+workspace-write|--permission-mode|--prompt-file|\bagent\s+-p\b/i,
+      });
+    }
+    if (rel === 'shared/external-cli/codex-cli.md') {
+      patterns.push({
+        name: 'cross-cli-leak',
+        regex:
+          /\b(?:cursor-cli|agy-cli)\b|--permission-mode|--prompt-file|--disable-slash-commands|--dangerously-skip-permissions|\bagy\s+-p\b|\bagent\s+-p\b/i,
+      });
+    }
+    if (rel === 'shared/external-cli/cursor-cli.md') {
+      patterns.push({
+        name: 'cross-cli-leak',
+        regex:
+          /\b(?:codex-cli|agy-cli)\b|codex\s+exec|-s\s+read-only|-s\s+workspace-write|--disable-slash-commands|--dangerously-skip-permissions|\bagy\s+-p\b/i,
       });
     }
 
@@ -613,7 +691,70 @@ function main() {
         'agy/docs/worker-rules.md',
         'agy/skills/orchestrator/SKILL.md',
       ],
-      fix: 'restore the bundled docs/external-cli/ on-demand reference',
+      fix: 'restore the installed docs/external-cli/ on-demand reference',
+    },
+    {
+      name: 'agy-external-cli-prefixes',
+      regex:
+        /(?=[\s\S]*(?:codex-cli:(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*docs\/external-cli\/codex-cli\.md|docs\/external-cli\/codex-cli\.md(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*codex-cli:))(?=[\s\S]*(?:cursor-cli:(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*docs\/external-cli\/cursor-cli\.md|docs\/external-cli\/cursor-cli\.md(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*cursor-cli:))/,
+      files: ['agy/docs/dispatch.md', 'agy/skills/orchestrator/SKILL.md'],
+      fix: 'restore paired codex-cli: -> docs/external-cli/codex-cli.md and cursor-cli: -> docs/external-cli/cursor-cli.md routing in AGY',
+    },
+    {
+      name: 'cursor-external-cli-dispatch',
+      regex: /fast-io-lite\/external-cli\//,
+      files: [
+        'cursor/docs/dispatch.md',
+        'cursor/docs/worker-rules.md',
+        'cursor/skills/orchestrator/SKILL.md',
+      ],
+      fix: 'restore the installed fast-io-lite/external-cli/ on-demand reference in Cursor',
+    },
+    {
+      name: 'cursor-external-cli-prefixes',
+      regex:
+        /(?=[\s\S]*(?:agy-cli:(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*fast-io-lite\/external-cli\/agy-cli\.md|fast-io-lite\/external-cli\/agy-cli\.md(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*agy-cli:))(?=[\s\S]*(?:codex-cli:(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*fast-io-lite\/external-cli\/codex-cli\.md|fast-io-lite\/external-cli\/codex-cli\.md(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*codex-cli:))/,
+      files: ['cursor/docs/dispatch.md', 'cursor/skills/orchestrator/SKILL.md'],
+      fix: 'restore paired agy-cli: -> fast-io-lite/external-cli/agy-cli.md and codex-cli: -> fast-io-lite/external-cli/codex-cli.md routing in Cursor',
+    },
+    {
+      name: 'codex-external-cli-dispatch',
+      regex: /fast-io-lite\/external-cli\//,
+      files: [
+        'codex/docs/dispatch.md',
+        'codex/docs/worker-rules.md',
+        'codex/skills/orchestrator/SKILL.md',
+      ],
+      fix: 'restore the installed fast-io-lite/external-cli/ on-demand reference in Codex',
+    },
+    {
+      name: 'codex-external-cli-prefixes',
+      regex:
+        /(?=[\s\S]*(?:agy-cli:(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*fast-io-lite\/external-cli\/agy-cli\.md|fast-io-lite\/external-cli\/agy-cli\.md(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*agy-cli:))(?=[\s\S]*(?:cursor-cli:(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*fast-io-lite\/external-cli\/cursor-cli\.md|fast-io-lite\/external-cli\/cursor-cli\.md(?:(?!(?:agy|codex|cursor)-cli:|external-cli\/)[^,\r\n，;；])*cursor-cli:))/,
+      files: ['codex/docs/dispatch.md', 'codex/skills/orchestrator/SKILL.md'],
+      fix: 'restore paired agy-cli: -> fast-io-lite/external-cli/agy-cli.md and cursor-cli: -> fast-io-lite/external-cli/cursor-cli.md routing in Codex',
+    },
+    {
+      name: 'worker-rules-cross-host-fence',
+      regex:
+        /(?=[\s\S]*\bswarm\b)(?=[\s\S]*\binvoke_subagent\b)(?=[\s\S]*\bTask\b)(?=[\s\S]*collaboration\.spawn_agent)/,
+      files: [
+        'agy/docs/worker-rules.md',
+        'cursor/docs/worker-rules.md',
+        'codex/docs/worker-rules.md',
+      ],
+      fix: 'restore cross-host tool fence covering AGY swarm/invoke_subagent, Cursor Task, and Codex collaboration.spawn_agent',
+    },
+    {
+      name: 'shared-external-cli-cross-host-fence',
+      regex:
+        /(?=[\s\S]*\bswarm\b)(?=[\s\S]*\binvoke_subagent\b)(?=[\s\S]*\bTask\b)(?=[\s\S]*collaboration\.spawn_agent)/,
+      files: [
+        'shared/external-cli/agy-cli.md',
+        'shared/external-cli/codex-cli.md',
+        'shared/external-cli/cursor-cli.md',
+      ],
+      fix: 'restore cross-host tool fence covering AGY swarm/invoke_subagent, Cursor Task, and Codex collaboration.spawn_agent in shared/external-cli/',
     },
     {
       name: 'orchestrator-manual-only',
@@ -700,34 +841,65 @@ function main() {
       fix: 'restore honest same-family independent review disclosure in Phase 4',
     },
     {
+      name: 'codex-cross-family-dispatch',
+      regex: /跨家族/,
+      files: ['codex/docs/dispatch.md'],
+      fix: 'restore cross-family review note for agy-cli:/cursor-cli: in codex/docs/dispatch.md',
+    },
+    {
+      name: 'codex-cross-family-review',
+      regex: /cross-family/i,
+      files: ['codex/skills/orchestrator/SKILL.md'],
+      fix: 'restore cross-family independent review note for agy-cli:/cursor-cli: in Phase 4',
+    },
+    {
+      name: 'agy-cli-syntax',
+      regex: /agy-cli:<large-model>\[@<effort>\]\|<small-model>\[@<effort>\]/,
+      files: ['shared/external-cli/agy-cli.md'],
+      fix: 'restore agy-cli prefix and <large>|<small> syntax',
+    },
+    {
+      name: 'agy-cli-exec-contract',
+      regex:
+        /agy -p "\$\(cat <prompt-file>\)"[\s\S]*Push-Location -LiteralPath <dir> -ErrorAction Stop[\s\S]*Get-Content -Raw -Encoding utf8 <prompt-file>[\s\S]*--mode plan[^\r\n]*严禁[^,\r\n，;；]*--disable-slash-commands[\s\S]*--mode auto[^\r\n]*--mode accept-edits[^\r\n]*严禁[^,\r\n，;；]*--dangerously-skip-permissions/,
+      files: ['shared/external-cli/agy-cli.md'],
+      fix: 'restore POSIX/PowerShell string-arg invocation (with Push-Location -ErrorAction Stop), --mode plan / --disable-slash-commands ban, and --mode auto / --mode accept-edits / --dangerously-skip-permissions ban',
+    },
+    {
+      name: 'agy-cli-no-stdin-dash',
+      regex: /严禁[^,\r\n，;；]*agy -p - < <prompt-file>/,
+      files: ['shared/external-cli/agy-cli.md'],
+      fix: 'restore explicit ban (严禁) on agy -p - < <prompt-file>',
+    },
+    {
       name: 'codex-cli-syntax',
       regex: /codex-cli:<large-model>\[@<effort>\]\|<small-model>\[@<effort>\]/,
-      files: ['agy/docs/external-cli/codex-cli.md'],
+      files: ['shared/external-cli/codex-cli.md'],
       fix: 'restore codex-cli prefix and <large>|<small> syntax',
     },
     {
       name: 'codex-cli-exec-sandbox',
       regex: /codex exec -m <model-id>[\s\S]*-s read-only[\s\S]*-s workspace-write/,
-      files: ['agy/docs/external-cli/codex-cli.md'],
+      files: ['shared/external-cli/codex-cli.md'],
       fix: 'restore codex exec -m <model-id> placeholder and read-only/workspace-write sandbox rules',
     },
     {
       name: 'codex-cli-stdin-prompt',
       regex: /- < <prompt-file>/,
-      files: ['agy/docs/external-cli/codex-cli.md'],
+      files: ['shared/external-cli/codex-cli.md'],
       fix: 'restore UTF-8 stdin prompt piping (- < <prompt-file>)',
     },
     {
       name: 'cursor-cli-syntax',
       regex: /cursor-cli:<large-model>\[@<effort>\]\|<small-model>\[@<effort>\]/,
-      files: ['agy/docs/external-cli/cursor-cli.md'],
+      files: ['shared/external-cli/cursor-cli.md'],
       fix: 'restore cursor-cli prefix and <large>|<small> syntax',
     },
     {
       name: 'cursor-cli-exec-sandbox',
       regex:
         /agent -p --output-format text[\s\S]*--mode plan[\s\S]*agent --prompt-file <prompt-file> -m <model-id>[\s\S]*--permission-mode plan[\s\S]*--permission-mode acceptEdits/,
-      files: ['agy/docs/external-cli/cursor-cli.md'],
+      files: ['shared/external-cli/cursor-cli.md'],
       fix: 'restore both modern print-mode (agent -p --output-format text / --mode plan) and legacy (--prompt-file / --permission-mode) contracts',
     },
   ];
@@ -747,7 +919,11 @@ function main() {
     }
   }
 
-  for (const rel of ['agy/docs/external-cli/codex-cli.md', 'agy/docs/external-cli/cursor-cli.md']) {
+  for (const rel of [
+    'shared/external-cli/agy-cli.md',
+    'shared/external-cli/codex-cli.md',
+    'shared/external-cli/cursor-cli.md',
+  ]) {
     const full = path.join(rootDir, rel);
     if (!isRegularFile(full)) continue;
     const text = fs.readFileSync(full, 'utf8');
@@ -834,12 +1010,12 @@ function main() {
         { rel: 'agy/docs/dispatch.md', dstRel: 'docs/dispatch.md', mode: 'copy' },
         { rel: 'agy/docs/worker-rules.md', dstRel: 'docs/worker-rules.md', mode: 'copy' },
         {
-          rel: 'agy/docs/external-cli/codex-cli.md',
+          rel: 'shared/external-cli/codex-cli.md',
           dstRel: 'docs/external-cli/codex-cli.md',
           mode: 'copy',
         },
         {
-          rel: 'agy/docs/external-cli/cursor-cli.md',
+          rel: 'shared/external-cli/cursor-cli.md',
           dstRel: 'docs/external-cli/cursor-cli.md',
           mode: 'copy',
         },
@@ -875,6 +1051,16 @@ function main() {
           mode: 'copy',
         },
         {
+          rel: 'shared/external-cli/agy-cli.md',
+          dstRel: 'fast-io-lite/external-cli/agy-cli.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'shared/external-cli/codex-cli.md',
+          dstRel: 'fast-io-lite/external-cli/codex-cli.md',
+          mode: 'copy',
+        },
+        {
           rel: 'cursor/skills/orchestrator/SKILL.md',
           dstRel: 'skills/orchestrator/SKILL.md',
           mode: 'copy',
@@ -903,6 +1089,16 @@ function main() {
         {
           rel: 'codex/docs/worker-rules.md',
           dstRel: 'fast-io-lite/worker-rules.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'shared/external-cli/agy-cli.md',
+          dstRel: 'fast-io-lite/external-cli/agy-cli.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'shared/external-cli/cursor-cli.md',
+          dstRel: 'fast-io-lite/external-cli/cursor-cli.md',
           mode: 'copy',
         },
         {
