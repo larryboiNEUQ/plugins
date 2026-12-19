@@ -2,10 +2,11 @@
 [CmdletBinding()]
 param(
     [switch]$CheckOnly,
-    [ValidateSet('all', 'agy', 'cursor')]
+    [ValidateSet('all', 'agy', 'cursor', 'codex')]
     [string]$Target = 'all',
     [string]$AgyPluginDir = (Join-Path $HOME '.gemini\config\plugins\fast-io-lite'),
-    [string]$CursorRoot = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.cursor')
+    [string]$CursorRoot = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.cursor'),
+    [string]$CodexRoot = $(if (-not [string]::IsNullOrWhiteSpace($env:CODEX_HOME)) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' })
 )
 
 Set-StrictMode -Version Latest
@@ -22,6 +23,79 @@ function Add-CheckError {
 function Get-Sha256Hex {
     param([string]$Path)
     return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash
+}
+
+function Get-BytesSha256Hex {
+    param([byte[]]$Bytes)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hashBytes = $sha.ComputeHash($Bytes)
+        return [System.BitConverter]::ToString($hashBytes).Replace('-', '')
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
+$agentsStartMarker = '<!-- fast-io-lite:start -->'
+$agentsEndMarker = '<!-- fast-io-lite:end -->'
+
+function Merge-MarkedBlock {
+    param(
+        [string]$SourceText,
+        [string]$ExistingText,
+        [bool]$TargetExists,
+        [string]$StartMarker,
+        [string]$EndMarker,
+        [string]$TargetLabel
+    )
+
+    if ($SourceText.Contains($StartMarker) -or $SourceText.Contains($EndMarker)) {
+        throw "Source content for ${TargetLabel} must not contain sync markers."
+    }
+
+    $nl = if ($TargetExists -and $ExistingText.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $normalizedSource = ($SourceText -replace "`r`n", "`n").TrimEnd("`n")
+    if ($nl -eq "`r`n") {
+        $normalizedSource = $normalizedSource -replace "`n", "`r`n"
+    }
+    $block = "$StartMarker$nl$normalizedSource$nl$EndMarker"
+
+    if (-not $TargetExists) {
+        return "$block$nl"
+    }
+
+    $startMatches = [System.Text.RegularExpressions.Regex]::Matches($ExistingText, [System.Text.RegularExpressions.Regex]::Escape($StartMarker))
+    $endMatches = [System.Text.RegularExpressions.Regex]::Matches($ExistingText, [System.Text.RegularExpressions.Regex]::Escape($EndMarker))
+
+    if ($startMatches.Count -eq 0 -and $endMatches.Count -eq 0) {
+        if ($ExistingText.Length -eq 0) {
+            return "$block$nl"
+        }
+        $sep = if ($ExistingText.EndsWith("`r`n`r`n") -or $ExistingText.EndsWith("`n`n")) {
+            ''
+        }
+        elseif ($ExistingText.EndsWith("`r`n") -or $ExistingText.EndsWith("`n")) {
+            $nl
+        }
+        else {
+            "$nl$nl"
+        }
+        return "$ExistingText$sep$block$nl"
+    }
+
+    if ($startMatches.Count -ne 1 -or $endMatches.Count -ne 1) {
+        throw "Corrupted fast-io-lite markers in ${TargetLabel}: found $($startMatches.Count) start marker(s) and $($endMatches.Count) end marker(s)."
+    }
+
+    $startIdx = $startMatches[0].Index
+    $endIdx = $endMatches[0].Index
+    if ($startIdx -ge $endIdx) {
+        throw "Reversed fast-io-lite markers in ${TargetLabel}: start marker appears at index $startIdx after end marker at index $endIdx."
+    }
+
+    $afterEndIdx = $endIdx + $endMatches[0].Length
+    return $ExistingText.Substring(0, $startIdx) + $block + $ExistingText.Substring($afterEndIdx)
 }
 
 function ConvertFrom-StrictJsonObject {
@@ -49,6 +123,10 @@ $requiredFiles = @(
     'cursor/docs/dispatch.md'
     'cursor/docs/worker-rules.md'
     'cursor/skills/orchestrator/SKILL.md'
+    'codex/rules/AGENTS.md'
+    'codex/docs/dispatch.md'
+    'codex/docs/worker-rules.md'
+    'codex/skills/orchestrator/SKILL.md'
 )
 
 foreach ($rel in $requiredFiles) {
@@ -84,10 +162,14 @@ $antiRotFiles = @(
     'cursor/docs/dispatch.md'
     'cursor/docs/worker-rules.md'
     'cursor/skills/orchestrator/SKILL.md'
+    'codex/rules/AGENTS.md'
+    'codex/docs/dispatch.md'
+    'codex/docs/worker-rules.md'
+    'codex/skills/orchestrator/SKILL.md'
 )
 
 $commonPatterns = @(
-    @{ Name = 'hardcoded-model-name'; Regex = '\b(neon|hydrogen|astra|sol|opus)\b' }
+    @{ Name = 'hardcoded-model-name'; Regex = '\b(neon|hydrogen|terra|astra|sol|opus)\b' }
     @{ Name = 'hardcoded-drive-path'; Regex = 'C:\\repos' }
     @{ Name = 'external-cli-coupling'; Regex = 'cursor-cli|agy-cursor|--permission-mode' }
 )
@@ -103,6 +185,7 @@ $coreNoPstackPatterns = @(
 $dispatchFiles = @(
     'agy/docs/dispatch.md'
     'cursor/docs/dispatch.md'
+    'codex/docs/dispatch.md'
 )
 
 $coreNoPstackFiles = @(
@@ -112,6 +195,9 @@ $coreNoPstackFiles = @(
     'cursor/rules/fast-io-lite.mdc'
     'cursor/docs/dispatch.md'
     'cursor/docs/worker-rules.md'
+    'codex/rules/AGENTS.md'
+    'codex/docs/dispatch.md'
+    'codex/docs/worker-rules.md'
 )
 
 $rxOptions = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
@@ -144,9 +230,9 @@ foreach ($rel in $antiRotFiles) {
 $contractMarkers = @(
     @{ Name = 'repo-root-slot';   Regex = '\u4ed3\u5e93\u6839\u4e0e\u53ef\u5199\u8fb9\u754c\uff1a'; Files = $dispatchFiles; Fix = 'restore the repo-root field in the Block 2 brief template' }
     @{ Name = 'what-only-brief';  Regex = '\u53ea\u5199 What'; Files = $dispatchFiles; Fix = 'restore the What-only rule above the Block 2 brief template' }
-    @{ Name = 'repo-anchor';      Regex = '\u4ed3\u5e93\u6839'; Files = @('agy/rules/AGENTS.md', 'cursor/rules/fast-io-lite.mdc', 'agy/docs/worker-rules.md', 'cursor/docs/worker-rules.md'); Fix = 'restore the repo-root anchor clause (section 0 Project Agent bullet / worker rule 1)' }
-    @{ Name = 'repo-anchor-rule'; Regex = '\*\*Repo anchor\*\*:[^\r\n]*target repo root'; Files = @('cursor/skills/orchestrator/SKILL.md'); Fix = 'restore the Repo anchor bullet under Precedence and scope' }
-    @{ Name = 'brief-contract';   Regex = '\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*target repo root[^\r\n]*start phase'; Files = @('cursor/skills/orchestrator/SKILL.md'); Fix = 'restore What-only, target repo root, and start phase in Worker brief contract' }
+    @{ Name = 'repo-anchor';      Regex = '\u4ed3\u5e93\u6839'; Files = @('agy/rules/AGENTS.md', 'cursor/rules/fast-io-lite.mdc', 'codex/rules/AGENTS.md', 'agy/docs/worker-rules.md', 'cursor/docs/worker-rules.md', 'codex/docs/worker-rules.md'); Fix = 'restore the repo-root anchor clause (section 0 Project Agent bullet / worker rule 1)' }
+    @{ Name = 'repo-anchor-rule'; Regex = '\*\*Repo anchor\*\*:[^\r\n]*target repo root'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore the Repo anchor bullet under Precedence and scope' }
+    @{ Name = 'brief-contract';   Regex = '\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*target repo root[^\r\n]*start phase'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore What-only, target repo root, and start phase in Worker brief contract' }
 )
 
 foreach ($c in $contractMarkers) {
@@ -157,6 +243,14 @@ foreach ($c in $contractMarkers) {
         if (-not [System.Text.RegularExpressions.Regex]::IsMatch($text, $c.Regex)) {
             Add-CheckError "Contract marker missing [$($c.Name)] in ${rel}: $($c.Fix)."
         }
+    }
+}
+
+$codexAgentsSrcCheck = Join-Path $root 'codex/rules/AGENTS.md'
+if (Test-Path -LiteralPath $codexAgentsSrcCheck -PathType Leaf) {
+    $codexAgentsRaw = [System.IO.File]::ReadAllText($codexAgentsSrcCheck, [System.Text.Encoding]::UTF8)
+    if ($codexAgentsRaw.Contains($agentsStartMarker) -or $codexAgentsRaw.Contains($agentsEndMarker)) {
+        Add-CheckError "Source codex/rules/AGENTS.md must not contain fast-io-lite sync markers."
     }
 }
 
@@ -235,6 +329,7 @@ if ($CheckOnly) {
 
 # 4. Atomic sync
 $syncPairs = [System.Collections.Generic.List[hashtable]]::new()
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 if ($Target -in @('all', 'agy')) {
     if ([string]::IsNullOrWhiteSpace($AgyPluginDir)) {
@@ -250,6 +345,7 @@ if ($Target -in @('all', 'agy')) {
     )
     foreach ($m in $agyMap) {
         $syncPairs.Add(@{
+            Mode = 'copy'
             Rel = $m.Rel
             Src = (Join-Path $root $m.Rel)
             Dst = (Join-Path $resolvedAgyDir $m.DstRel)
@@ -271,6 +367,7 @@ if ($Target -in @('all', 'cursor')) {
     )
     foreach ($m in $cursorMap) {
         $syncPairs.Add(@{
+            Mode = 'copy'
             Rel = $m.Rel
             Src = (Join-Path $root $m.Rel)
             Dst = (Join-Path $resolvedCursorRoot $m.DstRel)
@@ -278,20 +375,80 @@ if ($Target -in @('all', 'cursor')) {
     }
 }
 
+if ($Target -in @('all', 'codex')) {
+    if ([string]::IsNullOrWhiteSpace($CodexRoot)) {
+        [Console]::Error.WriteLine('[FAIL] CodexRoot cannot be empty.')
+        exit 1
+    }
+    $resolvedCodexRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CodexRoot)
+
+    $agentsSrc = Join-Path $root 'codex/rules/AGENTS.md'
+    $agentsDst = Join-Path $resolvedCodexRoot 'AGENTS.md'
+    if (Test-Path -LiteralPath $agentsDst -PathType Container) {
+        [Console]::Error.WriteLine("[FAIL] Target path is a directory, expected file: $agentsDst")
+        exit 1
+    }
+    $agentsExists = Test-Path -LiteralPath $agentsDst -PathType Leaf
+    $existingAgentsText = if ($agentsExists) {
+        [System.IO.File]::ReadAllText($agentsDst, [System.Text.Encoding]::UTF8)
+    }
+    else {
+        ''
+    }
+    $sourceAgentsText = [System.IO.File]::ReadAllText($agentsSrc, [System.Text.Encoding]::UTF8)
+    try {
+        $mergedAgentsText = Merge-MarkedBlock -SourceText $sourceAgentsText -ExistingText $existingAgentsText -TargetExists $agentsExists -StartMarker $agentsStartMarker -EndMarker $agentsEndMarker -TargetLabel $agentsDst
+    }
+    catch {
+        [Console]::Error.WriteLine("[FAIL] $($_.Exception.Message)")
+        exit 1
+    }
+    $mergedAgentsBytes = $utf8NoBom.GetBytes($mergedAgentsText)
+    $mergedAgentsHash = Get-BytesSha256Hex -Bytes $mergedAgentsBytes
+
+    $syncPairs.Add(@{
+        Mode = 'merge-block'
+        Rel = 'codex/rules/AGENTS.md'
+        Src = $agentsSrc
+        Dst = $agentsDst
+        ExpectedBytes = $mergedAgentsBytes
+        ExpectedHash = $mergedAgentsHash
+    }) | Out-Null
+
+    $codexCopyMap = @(
+        @{ Rel = 'codex/docs/dispatch.md'; DstRel = 'fast-io-lite/dispatch.md' }
+        @{ Rel = 'codex/docs/worker-rules.md'; DstRel = 'fast-io-lite/worker-rules.md' }
+        @{ Rel = 'codex/skills/orchestrator/SKILL.md'; DstRel = 'skills/orchestrator/SKILL.md' }
+    )
+    foreach ($m in $codexCopyMap) {
+        $syncPairs.Add(@{
+            Mode = 'copy'
+            Rel = $m.Rel
+            Src = (Join-Path $root $m.Rel)
+            Dst = (Join-Path $resolvedCodexRoot $m.DstRel)
+        }) | Out-Null
+    }
+}
+
 foreach ($pair in $syncPairs) {
-    $src = $pair.Src
     $dst = $pair.Dst
     $dstDir = Split-Path -Parent $dst
     [System.IO.Directory]::CreateDirectory($dstDir) | Out-Null
 
-    $srcHash = Get-Sha256Hex -Path $src
+    $expectedHash = if ($pair.Mode -eq 'merge-block') { $pair.ExpectedHash } else { Get-Sha256Hex -Path $pair.Src }
+    $pair['ExpectedHash'] = $expectedHash
     $tmp = "$dst.tmp.$PID"
 
     try {
-        [System.IO.File]::Copy($src, $tmp, $true)
+        if ($pair.Mode -eq 'merge-block') {
+            [System.IO.File]::WriteAllBytes($tmp, $pair.ExpectedBytes)
+        }
+        else {
+            [System.IO.File]::Copy($pair.Src, $tmp, $true)
+        }
         $tmpHash = Get-Sha256Hex -Path $tmp
-        if ($tmpHash -ne $srcHash) {
-            throw "Staged SHA256 mismatch for $($pair.Rel): src=$srcHash tmp=$tmpHash"
+        if ($tmpHash -ne $expectedHash) {
+            throw "Staged SHA256 mismatch for $($pair.Rel): expected=$expectedHash tmp=$tmpHash"
         }
         [System.IO.File]::Move($tmp, $dst, $true)
     }
@@ -306,17 +463,18 @@ foreach ($pair in $syncPairs) {
 
 # 5. Post-sync full SHA256 verification
 foreach ($pair in $syncPairs) {
-    $srcHash = Get-Sha256Hex -Path $pair.Src
+    $expectedHash = if ($pair.Mode -eq 'merge-block') { $pair.ExpectedHash } else { Get-Sha256Hex -Path $pair.Src }
     if (-not (Test-Path -LiteralPath $pair.Dst -PathType Leaf)) {
         [Console]::Error.WriteLine("[FAIL] Target file missing after sync: $($pair.Dst)")
         exit 1
     }
     $dstHash = Get-Sha256Hex -Path $pair.Dst
-    if ($dstHash -ne $srcHash) {
-        [Console]::Error.WriteLine("[FAIL] Post-sync SHA256 mismatch for $($pair.Dst): src=$srcHash dst=$dstHash")
+    if ($dstHash -ne $expectedHash) {
+        [Console]::Error.WriteLine("[FAIL] Post-sync SHA256 mismatch for $($pair.Dst): expected=$expectedHash dst=$dstHash")
         exit 1
     }
-    Write-Output "[SYNC] $($pair.Rel) -> $($pair.Dst) (SHA256=$($dstHash.Substring(0, 12)))"
+    $modeTag = if ($pair.Mode -eq 'merge-block') { 'merged, ' } else { '' }
+    Write-Output "[SYNC] $($pair.Rel) -> $($pair.Dst) (${modeTag}SHA256=$($dstHash.Substring(0, 12)))"
 }
 
 Write-Output "[OK] Synced $($syncPairs.Count) file(s) cleanly (Target=$Target)."
