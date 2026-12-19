@@ -17,15 +17,19 @@
 - **默认后台，指定才前台**：获准动手后默认派发后台执行代理并立刻把主对话还给用户；仅当用户明确要求“前台直做 / 在主对话做”时才前台执行（建单条 Issue、纯 git 维护等秒级单步可顺手前台完成）。
 - **省上下文分工**：派后台时，项目代理**不提前读取**执行 `SKILL.md`，只把路径写进 brief 交后台读；仅前台直做时项目代理才自己读对应 `SKILL.md`、`<pstack>/docs/harness/codex.md`、playbook 与适用原则文件。
 
-## Step 3：Codex 原生 subagent 路由、动态 effort 与 `<large>|<small>` 解析
-按 `${CODEX_HOME:-~/.codex}/pstack-models.md` 的 `# orchestrator: <难>|<简>` 行路由（`orchestrator` 复杂任务走左项，轻量 `poteto-mode` 走右项；缺该行时复杂任务继承父模型、简单任务回落 `swarm workers`；实际模型、effort 或能力缺口与首选不一致时必须在派发回报里明说）：
+## Step 3：Codex 原生 subagent 与外部 CLI 路由、动态 effort 与 `<large>|<small>` 解析
+按 `${CODEX_HOME:-~/.codex}/pstack-models.md` 的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由（`orchestrator` 复杂任务走左项，轻量 `poteto-mode` 走右项；缺该行时复杂任务继承父模型、简单任务回落 `swarm workers`；实际模型、effort 或能力缺口与首选不一致时必须在派发回报里明说）：
 
-1. **原生 subagent 与 `fork_turns="none"`**：派发前核对当前会话实际暴露的 subagent 工具（参考运行时为 `collaboration.spawn_agent`，其他 Codex 形态按宿主实际 subagent 工具 schema 调用）。需要覆盖 `model` 或 `reasoning_effort` 时传入 `fork_turns="none"`（全历史 fork 不支持模型/effort 覆盖），并将 `model` 与 `reasoning_effort` 分传；宿主不支持某参数时直接汇报能力缺口，不静默降级。
-2. **动态 effort 阶梯（`low < medium < high < xhigh`）**：遵循 `<pstack>/docs/harness/codex.md` 的预算起始档（`small` → `medium`、`medium` → `high`、`large` → `xhigh`），每个新任务从基线出发按难度升降（最难升一档上限 `xhigh`、普通判断降一档、机械工作降两档及以上；不跨任务沿用上一次调整值；遇不支持的 effort 取最近支持档并明说）。
-3. **`<large>|<small>` 确定性解析**：未跨顶层模块且预计改动 `<= 5` 文件且 `<= 300` 行选右项 `<small>`，否则选左项 `<large>`（用户显式指定档位时优先按用户指定）。
-4. **显式 `git worktree` 隔离并发写码**：Codex 本地执行无独立云端隔离机，并发写码或需隔离主工作区时在 `<目标项目仓库根>/.worktrees/`（或约定目录）显式执行 `git worktree add` 分配独立 worktree，严格单文件单写手。
-5. **只读围栏与事后 `git status`**：只读调研、规划或评审 subagent 在 brief 中明确禁止任何写入或修改操作，完成后由父代理运行 `git status` 核验工作区干净（属于行为围栏，不假定额外 OS 沙箱）。
-6. **并发槽位排队**：遵守当前宿主实际并发上限（计入父会话）；多席位面板超额时按槽位排队执行，绝不擅自丢弃席位，且必须在返回前回收子代理结果。
+1. **首选：原生 subagent 与 `fork_turns="none"`**：派发前核对当前会话实际暴露的 subagent 工具（参考运行时为 `collaboration.spawn_agent`，其他 Codex 形态按宿主实际 subagent 工具 schema 调用）。需要覆盖 `model` 或 `reasoning_effort` 时传入 `fork_turns="none"`（全历史 fork 不支持模型/effort 覆盖），并将 `model` 与 `reasoning_effort` 分传；宿主不支持某参数时直接汇报能力缺口，不静默降级。
+2. **外部 CLI 按前缀路由**：首项限流/不可用或用户指定外部 CLI 候选（或角色带 `<prefix>:` 前缀：`agy-cli:`、`cursor-cli:`）时，按逗号顺序切换，并按前缀按需读取 `${CODEX_HOME:-~/.codex}/fast-io-lite/external-cli/<prefix>.md`（Windows 展开绝对路径），通过 Shell 按契约调用：
+   - `agy-cli:` → `${CODEX_HOME:-~/.codex}/fast-io-lite/external-cli/agy-cli.md`
+   - `cursor-cli:` → `${CODEX_HOME:-~/.codex}/fast-io-lite/external-cli/cursor-cli.md`
+   - 外部 CLI 失败或不可用时原样透传错误，未经确认不静默替换模型或宿主；当评审/裁判席位命中跨厂商的 `agy-cli:` 或 `cursor-cli:` 模型时，可满足真正跨家族评审要求。
+3. **动态 effort 阶梯（`low < medium < high < xhigh`）**：遵循 `<pstack>/docs/harness/codex.md` 的预算起始档（`small` → `medium`、`medium` → `high`、`large` → `xhigh`），每个新任务从基线出发按难度升降（最难升一档上限 `xhigh`、普通判断降一档、机械工作降两档及以上；不跨任务沿用上一次调整值；遇不支持的 effort 取最近支持档并明说）。
+4. **`<large>|<small>` 确定性解析**：未跨顶层模块且预计改动 `<= 5` 文件且 `<= 300` 行选右项 `<small>`，否则选左项 `<large>`（用户显式指定档位时优先按用户指定）。
+5. **显式 `git worktree` 隔离并发写码**：Codex 本地执行无独立云端隔离机，并发写码或需隔离主工作区时在 `<目标项目仓库根>/.worktrees/`（或约定目录）显式执行 `git worktree add` 分配独立 worktree，严格单文件单写手。
+6. **只读围栏与事后 `git status`**：只读调研、规划或评审 subagent 在 brief 中明确禁止任何写入或修改操作，完成后由父代理运行 `git status` 核验工作区干净（属于行为围栏，不假定额外 OS 沙箱）。
+7. **并发槽位排队**：遵守当前宿主实际并发上限（计入父会话）；多席位面板超额时按槽位排队执行，绝不擅自丢弃席位，且必须在返回前回收子代理结果。
 
 ## Step 4：填 brief 模板与三条防呆
 
@@ -42,5 +46,5 @@ Also read: <目标 SKILL.md 绝对路径（如 ~/.codex/skills/orchestrator/SKIL
 
 **三条防呆**：
 1. **重派先停旧**：同一 worktree/分支异常或需重派前，先确认旧后台 subagent 已结束或回收且 `git status` 干净，严禁双写手撞同一 worktree。
-2. **活跃后台状态表**：仅统计活跃的后台执行代理（Codex subagent），**绝不包含**普通异步 Shell 命令；仅在存在 ≥ 2 个并发后台代理，或于派发、异常、最终收口交还控制权给用户时顺带附 2–4 行紧凑表（`任务/分支 | 模式 | 模型 | 状态`）；单个后台或等待唤醒的中途消息一律不发表格。
+2. **活跃后台状态表**：仅统计活跃的后台执行代理（Codex subagent / 外部 CLI 进程），**绝不包含**普通异步 Shell 命令；仅在存在 ≥ 2 个并发后台代理，或于派发、异常、最终收口交还控制权给用户时顺带附 2–4 行紧凑表（`任务/分支 | 模式 | 模型 | 状态`）；单个后台或等待唤醒的中途消息一律不发表格。
 3. **Worktree 按需建、落地后清**：仅并发写码或需隔离主工作区时新建 worktree（非代码任务与已有分支追改不建）；**后台禁删自身 worktree/分支**，由项目代理在分支已合入（或已推远端且用户确认/明确丢弃）且工作区干净后，安全回收 worktree 与本地分支，验收未合入时主动提醒。

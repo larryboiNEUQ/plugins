@@ -1,8 +1,8 @@
 # Cursor CLI Execution Contract (`cursor-cli:`)
 
-Pure execution contract for invoking Cursor CLI (`agent`) from Antigravity (`agy`) when a role or header entry in `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md` uses the `cursor-cli:` prefix.
+Host-agnostic execution contract for invoking Cursor CLI (`agent`) from another parent host (such as Antigravity `agy` or Codex) when a role or header entry in the parent host's model table (AGY: `${AGY_PSTACK_CONFIG_DIR:-~/.gemini/config/pstack}/models.md`; Codex: `${CODEX_HOME:-~/.codex}/pstack-models.md`) uses the `cursor-cli:` prefix.
 
-## Syntax in `models.md`
+## Syntax in the parent host's model table
 
 - **Single model**: `cursor-cli:<model-id>[@<effort>]`
 - **Size-tiered pair for a single seat**: `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]`
@@ -19,9 +19,9 @@ Resolve every `cursor-cli:<large-model>[@<effort>]|<small-model>[@<effort>]` sea
 
 Measure scope before spawning and report which branch (`large` or `small`) fired and why.
 
-## Execution contract via `run_command`
+## Execution contract via host shell
 
-Always write the prompt to a temporary UTF-8 file (`<prompt-file>`) to avoid shell quoting issues. Cursor CLI (`agent`) flags vary by installed release; verify `agent --help` on the target host and pick the matching shape:
+Always write the prompt to a temporary UTF-8 file (`<prompt-file>`) to avoid shell quoting issues, and remove the temporary file after execution. Cursor CLI (`agent`) flags vary by installed release; verify `agent --help` on the target host and pick the matching shape:
 
 - **Cursor `agent` 2026+ print-mode CLI** (verified against `agent --help`, supports stdin piping `< <prompt-file>`):
   ```sh
@@ -36,5 +36,5 @@ Always write the prompt to a temporary UTF-8 file (`<prompt-file>`) to avoid she
   ```
   - **Read-only roles**: pass `--permission-mode plan`, prohibit edits in the prompt, and verify `git status` afterward.
   - **Write-capable roles**: assign an isolated worktree via `--cwd <dir>` and pass `--permission-mode acceptEdits` or `--permission-mode auto` inside that isolated worktree only (`--permission-mode auto` when the external process owns autonomous coding, tests, `git`, or nested `agent` planning/review).
-- **Cross-host tool fence**: External `agent` processes must use local shell commands and Cursor-side tools only, never AGY native tools (`swarm` / `invoke_subagent`).
+- **Cross-host tool fence**: External `agent` processes must use local shell commands and Cursor-side tools only within the assigned directory/worktree — **never** call parent-host-only tools (AGY `swarm` / `invoke_subagent`, Codex `collaboration.spawn_agent`), **never** recursively dispatch Cursor `Task` or external CLIs, and **never** delete worktrees or local branches.
 - **Errors**: Preserve exact errors if `agent` fails or is unavailable; ask before substituting another model or host.

@@ -19,7 +19,7 @@
 按 `models.md` 的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由（`/fast-io-lite:orchestrator` 走左项，`/pstack:poteto-mode` 走右项；缺该行时复杂任务继承主模型、简单任务回落 `swarm workers`）：
 
 1. **首选**：原生 `swarm` 派发（指定精确模型与合适工作区）。
-2. **外部 CLI 按前缀路由**：首项限流/不可用或用户指定外部 CLI 候选（或角色带 `<prefix>:` 前缀，如 `codex-cli:`、`cursor-cli:`）时，按逗号顺序切换，并按前缀按需读取当前已加载插件目录 `<fast-io-lite>`（默认 `~/.gemini/config/plugins/fast-io-lite`，若通过 `--agy-plugin-dir` 安装至自定义目录则取实际安装根；Windows 展开绝对路径）自带的 `docs/external-cli/<prefix>.md` 执行；原生 `pstack` 能力（`poteto-mode`、`interrogate`、`worker.md` 等）仍按需参考单宿主 `<pstack>/docs/harness/agy.md`。
+2. **外部 CLI 按前缀路由**：首项限流/不可用或用户指定外部 CLI 候选（或角色带 `<prefix>:` 前缀，如 `codex-cli:`、`cursor-cli:`）时，按逗号顺序切换，并按前缀按需读取当前已加载插件目录 `<fast-io-lite>`（默认 `~/.gemini/config/plugins/fast-io-lite`，若通过 `--agy-plugin-dir` 安装至自定义目录则取实际安装根；Windows 展开绝对路径）自带的 `docs/external-cli/<prefix>.md`（`codex-cli:` → `<fast-io-lite>/docs/external-cli/codex-cli.md`、`cursor-cli:` → `<fast-io-lite>/docs/external-cli/cursor-cli.md`）执行；外部 CLI 失败或不可用时原样透传错误，未经确认不静默替换模型或宿主；原生 `pstack` 能力（`poteto-mode`、`interrogate`、`worker.md` 等）仍按需参考单宿主 `<pstack>/docs/harness/agy.md`。
 3. **透明说明**：实际模型与首选不一致时，必须在派发回报里明说原因与实际模型。
 4. **纯只读检索**：继续用只读 `research` subagent，不占 `swarm` 名册。
 5. **含 MCP 后台任务**：`swarm` 无 MCP 权限，改走开启 MCP 的 subagent 派发（常规选轻量档，复杂继承主模型），派发时说明实际模型。

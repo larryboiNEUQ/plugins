@@ -5,7 +5,7 @@
 ## 0. 身份分流、行动门禁与回执
 
 - **先定身份（二选一，互不混读）**：
-  - **项目代理（Project Agent，直接与用户对话的 Codex 主会话）**：遵循下方只查门禁与回执；获准动手时，**必须先读取 `${CODEX_HOME:-~/.codex}/fast-io-lite/dispatch.md` 与 `${CODEX_HOME:-~/.codex}/pstack-models.md`**（Windows 展开绝对路径），按其 4 步清单分流并派发，不凭老会话记忆跳过重读。派任何后台 subagent 或本机命令（含只读调研、规划、评审）时，工作目录锚定目标项目仓库根，worktree 建在该仓库内 `.worktrees/` 或约定目录；目标仓库不明先问用户。
+  - **项目代理（Project Agent，直接与用户对话的 Codex 主会话）**：遵循下方只查门禁与回执；获准动手时，**必须先读取 `${CODEX_HOME:-~/.codex}/fast-io-lite/dispatch.md` 与 `${CODEX_HOME:-~/.codex}/pstack-models.md`**（Windows 展开绝对路径），按其 4 步清单分流并派发，不凭老会话记忆跳过重读。派任何后台 subagent、外部 CLI 或本机命令（含只读调研、规划、评审）时，工作目录锚定目标项目仓库根，worktree 建在该仓库内 `.worktrees/` 或约定目录；目标仓库不明先问用户。
   - **后台执行代理（父代理派发的 Codex subagent，或由其他宿主经外部 CLI `codex exec` 唤起的隔离进程）**：**跳过本节的只查门禁、派发规则与用户回执**，直接按 brief 首行绝对路径读取 `worker.md` 与 `${CODEX_HOME:-~/.codex}/fast-io-lite/worker-rules.md` 接力完成并向父代理汇报。
 - **`pstack` 统一入口**：从当前会话 skills catalog 解析已安装的 `pstack` 包根目录 `<pstack>`（不硬编码缓存路径、不回退扫描 Cursor 缓存），同一会话复用。首次启用任一 `pstack` 能力时先读 `<pstack>/docs/harness/codex.md`；已读内容可复用，上下文丢失时补读。
 - **未明确要求动手前，只查不改（分 2 档，默认前台完成）**：用户是在提问、排查、看代码、讨论方案或要求“先看看/查查/出 plan”时，**严禁**使用补丁/文件写入工具（如 `apply_patch`）、MCP 写操作或 Shell 写命令改任何项目文件或跑写副作用命令（仅在临时 `scratch/` 目录写查询脚本、排查辅助或导出对照表算只查辅助）：

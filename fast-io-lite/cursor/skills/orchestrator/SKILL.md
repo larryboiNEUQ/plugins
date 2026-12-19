@@ -6,7 +6,15 @@ disable-model-invocation: true
 
 # Orchestrator
 
-Cursor-native coordinator mode parallel to `poteto-mode` (`skills/poteto-mode/SKILL.md` in your `pstack` install). Routes roles via `.cursor/rules/pstack-models.mdc` (workspace `.cursor/rules/` first, else `~/.cursor/rules/`) and Cursor `Task`, without hardcoding models or enumerating downstream skills.
+Cursor-native coordinator mode parallel to `poteto-mode` (`skills/poteto-mode/SKILL.md` in your `pstack` install). Routes roles via `.cursor/rules/pstack-models.mdc` (workspace `.cursor/rules/` first, else `~/.cursor/rules/`) and Cursor `Task` (plus prefix-driven external CLI contracts via `Shell`), without hardcoding models or enumerating downstream skills.
+
+## Prefix-driven external CLI routing
+
+- **Native Cursor slugs**: Run via native Cursor `Task`.
+- **External CLI prefixes (`<prefix>:`)**: Read the matching execution contract on demand from `<CursorRoot>` (workspace `.cursor` or active synced Cursor root) before spawning via `Shell`:
+  - `agy-cli:` → `<CursorRoot>/fast-io-lite/external-cli/agy-cli.md`
+  - `codex-cli:` → `<CursorRoot>/fast-io-lite/external-cli/codex-cli.md`
+  - Switch comma-separated candidates in order when primary is unavailable; preserve exact errors on failure and ask before substituting another model or host.
 
 ## Precedence and scope
 
@@ -14,6 +22,7 @@ Cursor-native coordinator mode parallel to `poteto-mode` (`skills/poteto-mode/SK
 - **Uniform scope**: Apply this four-phase loop to both **code changes** and **complex read-only work** (bug diagnosis, architecture analysis, design).
 - **Pause on irreversible writes**: Stop and ask the operator before force-pushing shared branches, deploying, deleting data, or sending external messages.
 - **Repo anchor**: Run every phase (research, planning, execution, review, external CLI) with the target repo root or assigned worktree as working directory; place worktrees under `<repo>/.worktrees/` or an operator-agreed directory (use an explicit `git worktree` if host-managed `isolation` cannot guarantee that). Ask when the target repo is ambiguous.
+- **Cross-host tool fence**: When this orchestrator runs inside an external CLI process rather than Cursor, use only current-host native tools and local shell commands across Phases 1–4 — never call foreign parent-host tools (AGY `swarm` / `invoke_subagent`, Cursor `Task`, Codex `collaboration.spawn_agent`) or recursively dispatch external CLIs.
 
 ## Four-phase closed loop
 
@@ -26,28 +35,28 @@ Gather verified file paths, line references, constraints, or reproduction eviden
 
 ### Phase 2 — Pre-work Planning (`# planning:`)
 
-Send a self-contained fact packet (goal, verified paths, constraints, open questions) to `# planning:` in `pstack-models.mdc` via a read-only `Task` (`readonly: true`, `run_in_background: true`).
+Send a self-contained fact packet (goal, verified paths, constraints, open questions) to `# planning:` in `pstack-models.mdc` via a read-only `Task` (`readonly: true`, `run_in_background: true`) or, for `<prefix>:` external CLI targets, via `Shell` in read-only mode per `<CursorRoot>/fast-io-lite/external-cli/<prefix>.md`.
 
 - Require **falsifiable acceptance predicates** (exact command and expected exit/output) and a **before-change baseline** for bug fixes or performance work.
 - Persist multi-step plans or decision trails to a scratch/plan file so state survives context compaction.
 - If `# planning:` is absent, fall back to `judgment and prose` (or the `main session` if unconfigured) with the same requirements.
 - Skip Phase 2 only for trivial 1-2 step tasks or when the implementation plan is already settled in the Project Agent's handoff, and state why.
 
-### Phase 3 — Orchestration and Execution (`main session` + `Task` subagents)
+### Phase 3 — Orchestration and Execution (`main session` + on-demand delegates)
 
 The `main session` (Project Agent, or delegated worker executing a settled brief) drives execution.
 
-- **Direct vs. delegated**: Execute single-stream routine edits, local repro, and test runs directly; delegate parallel disjoint workstreams, worktree-isolated code edits, or context-heavy slices via `Task` (`run_in_background: true`, with `isolation: "worktree"` or an explicit `git worktree` for writers).
+- **Direct vs. delegated**: Execute single-stream routine edits, local repro, and test runs directly; delegate parallel disjoint workstreams, worktree-isolated code edits, or context-heavy slices via `Task` (`run_in_background: true`, with `isolation: "worktree"` or an explicit `git worktree` for writers) or an external CLI per `<CursorRoot>/fast-io-lite/external-cli/<prefix>.md` in an isolated worktree.
 - **Isolated writes**: Assign each file a single writer across all worktrees, and give each parallel writer its own worktree.
 - **Continue vs. spawn fresh**: Reuse an existing `Task` subagent only on high context overlap (retrying a failure in its checkout/worktree). Spawn fresh on phase changes, new modules, or drifted workers.
-- **Worker brief contract**: Start every delegated kickoff with `Read <poteto-mode-dir>/worker.md before anything else.` Make each brief **self-contained and What-only** (goal and settled constraints, target repo root, entry pointers, start phase, worktree/scope fence, acceptance command) — never pass "based on prior findings"; leave repo-discoverable logic and implementation steps to the worker unless `Phase 3` settles the edit verbatim. Forbid unrequested gates, out-of-scope refactors, and irreversible writes (force-push, deploy, delete data); require concise summaries back.
+- **Worker brief contract**: Start every delegated kickoff with `Read <poteto-mode-dir>/worker.md before anything else.` (and include `<CursorRoot>/fast-io-lite/worker-rules.md` for background execution delegates). Make each brief **self-contained and What-only** (goal and settled constraints, target repo root, entry pointers, start phase, worktree/scope fence, acceptance command) — never pass "based on prior findings"; leave repo-discoverable logic and implementation steps to the worker unless `Phase 3` settles the edit verbatim. Forbid unrequested gates, out-of-scope refactors, and irreversible writes (force-push, deploy, delete data); require concise summaries back.
 
 ### Phase 4 — Fresh Independent Review (`interrogate reviewers`)
 
-Before declaring done, send the final artifact (code diff or read-only report) to a **fresh**, read-only `Task` reviewer (`readonly: true`). Never reuse implementation context or rubber-stamp self-reports.
+Before declaring done, send the final artifact (code diff or read-only report) to a **fresh**, read-only reviewer (`Task` with `readonly: true`, or external CLI in read-only mode per `<CursorRoot>/fast-io-lite/external-cli/<prefix>.md`). Never reuse implementation context or rubber-stamp self-reports.
 
-- **`small` tier** (`<= 5` files and `<= 300` changed lines in one top-level module, or routine read-only report): single-seat `readonly: true` `<small>` model from `<large>|<small>` in `interrogate reviewers` (no worktree). If no tiered pair is configured, use the first reviewer seat as a fresh read-only check, or mark `INCONCLUSIVE` if no seat is available.
-- **`large` tier** (`> 5` files, `> 300` changed lines, `>= 2` top-level modules, architecture/data-model/protocol/concurrency/permissions/state-machine changes, high-risk diagnosis, or explicit `/interrogate`): full `interrogate reviewers` panel (isolated worktrees via `isolation: "worktree"` or `git worktree` for `/interrogate`, `readonly: true` on non-mutating checks).
+- **`small` tier** (`<= 5` files and `<= 300` changed lines in one top-level module, or routine read-only report): single-seat `readonly: true` `<small>` model from `<large>|<small>` in `interrogate reviewers` (no worktree; resolve `<prefix>:` external CLI seats per `<CursorRoot>/fast-io-lite/external-cli/<prefix>.md`). If no tiered pair is configured, use the first reviewer seat as a fresh read-only check, or mark `INCONCLUSIVE` if no seat is available.
+- **`large` tier** (`> 5` files, `> 300` changed lines, `>= 2` top-level modules, architecture/data-model/protocol/concurrency/permissions/state-machine changes, high-risk diagnosis, or explicit `/interrogate`): full `interrogate reviewers` panel (isolated worktrees via `isolation: "worktree"` or `git worktree` for `/interrogate`, `readonly: true` or external CLI read-only mode on non-mutating checks).
 - **Evidence bar and blocking boundary**: Act only on findings proven by file/line evidence, diff defect, or repro command. Block only on defects introduced or worsened by this work or failures against its acceptance predicates; note unrelated pre-existing base issues in one line without blocking.
 - **Convergence cap**: After every finding-driven fix, re-run verification and obtain fresh review of the updated artifact. Cap automatic rework at **2 rounds**; surface unresolved evidence to the operator.
 

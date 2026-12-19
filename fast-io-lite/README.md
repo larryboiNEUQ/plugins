@@ -3,7 +3,7 @@
 Adapted from `oil-oil/agy-fast-io` for Antigravity CLI (`agy`), Cursor, and Codex workspaces:
 
 - **独立自包含、保留完整 `pstack` 流程与回执**：统一三宿主目录结构（`agy/`、`cursor/` 与 `codex/`），保留身份分流、只查 2 档、`pstack` 统一入口、合并/删分支门禁、末尾 3 行轮次回执、窄搜精读与精简回复。
-- **彻底解耦 `pstack` 外部 CLI overlay**：AGY 侧自带前缀驱动的 `/fast-io-lite:orchestrator`（`skills/orchestrator/SKILL.md`）与纯执行契约 `docs/external-cli/{codex,cursor}-cli.md`，可配合纯单宿主 `pstack`（`docs/harness/agy.md`）使用；Cursor 侧与 Codex 侧保持对称的原生 `skills/orchestrator/SKILL.md`（不放 `external-cli/`）。
+- **单一事实源（SSOT）与三端外部 CLI 全互通**：外部 CLI 纯执行契约统一维护于 `shared/external-cli/{agy-cli,codex-cli,cursor-cli}.md`（三宿主源目录均不重复存放 `external-cli/`）；AGY、Cursor、Codex 三端 `dispatch.md`、`worker-rules.md` 与 `skills/orchestrator/SKILL.md` 均支持按前缀互调另外两端的外部 CLI，并可配合纯单宿主 `pstack` 使用。
 - **跨平台零依赖校验与原子同步**：提供 Node ESM 脚本 `sync.mjs`（以及 Windows 参数兼容薄壳 `sync.ps1`）。
 
 ## Directory Layout
@@ -13,15 +13,17 @@ fast-io-lite/
 ├── README.md
 ├── sync.mjs                                # 跨平台零依赖 Node ESM 校验 + 原子同步脚本
 ├── sync.ps1                                # Windows PowerShell 参数兼容薄壳（调用 node sync.mjs）
+├── shared/
+│   └── external-cli/                       # 三端共享外部 CLI 执行契约（单一事实源 SSOT）
+│       ├── agy-cli.md
+│       ├── codex-cli.md
+│       └── cursor-cli.md
 ├── agy/                                    # Antigravity (agy) 插件包
 │   ├── plugin.json
 │   ├── rules/AGENTS.md
 │   ├── docs/
 │   │   ├── dispatch.md
-│   │   ├── worker-rules.md
-│   │   └── external-cli/
-│   │       ├── codex-cli.md
-│   │       └── cursor-cli.md
+│   │   └── worker-rules.md
 │   └── skills/
 │       └── orchestrator/SKILL.md
 ├── cursor/                                 # Cursor 规则、手册与 orchestrator 技能
@@ -32,7 +34,7 @@ fast-io-lite/
 │   │   └── worker-rules.md
 │   └── skills/
 │       └── orchestrator/SKILL.md
-└── codex/                                  # Codex 规则、手册与原生 orchestrator 技能
+└── codex/                                  # Codex 规则、手册与 orchestrator 技能
     ├── rules/AGENTS.md
     ├── docs/
     │   ├── dispatch.md
@@ -43,14 +45,16 @@ fast-io-lite/
 
 ## Sync & Validate (`sync.mjs` / `sync.ps1`)
 
-`sync.mjs` 在任何写入前执行 fail-closed 校验（必填文件与双 `plugin.json` 解析、禁止 `cursor/docs/external-cli/` 与 `codex/docs/external-cli/`、反腐化正则扫描、契约标记检查；当 `--target` 包含 `agy` 且本机有 `agy` CLI 时执行 `agy plugin validate --strict --json`），通过后按两阶段 SHA256 原子同步到目标目录（任意阶段失败自动回滚）：
+`sync.mjs` 在任何写入前执行 fail-closed 校验（必填文件含 `shared/external-cli/{agy-cli,codex-cli,cursor-cli}.md` 与双 `plugin.json` 解析、禁止三端源目录下残留 `external-cli/`、反腐化与自调前缀正则扫描、跨宿主围栏与契约标记检查；当 `--target` 包含 `agy` 且本机有 `agy` CLI 时执行 `agy plugin validate --strict --json`），通过后按矩阵与两阶段 SHA256 原子同步到目标目录（不把宿主自己的 CLI 契约拷给自己；任意阶段失败自动回滚；`--target all` 共 19 文件）：
 
-- **`agy` 同步目标**（默认 `~/.gemini/config/plugins/fast-io-lite`）：`plugin.json`、`rules/AGENTS.md`、`docs/dispatch.md`、`docs/worker-rules.md`、`docs/external-cli/codex-cli.md`、`docs/external-cli/cursor-cli.md`、`skills/orchestrator/SKILL.md`。
-- **`cursor` 同步目标**（默认上级工作区 `.cursor/`）：`rules/fast-io-lite.mdc`、`fast-io-lite/dispatch.md`、`fast-io-lite/worker-rules.md`、`skills/orchestrator/SKILL.md`（不触碰 `.cursor` 下其他规则文件）。
-- **`codex` 同步目标**（默认 `$CODEX_HOME` 或 `~/.codex/`）：
+- **`agy` 同步目标（7 文件）**（默认 `~/.gemini/config/plugins/fast-io-lite`）：`plugin.json`、`rules/AGENTS.md`、`docs/dispatch.md`、`docs/worker-rules.md`、`docs/external-cli/codex-cli.md`、`docs/external-cli/cursor-cli.md`、`skills/orchestrator/SKILL.md`。
+- **`cursor` 同步目标（6 文件）**（默认上级工作区 `.cursor/`）：`rules/fast-io-lite.mdc`、`fast-io-lite/dispatch.md`、`fast-io-lite/worker-rules.md`、`fast-io-lite/external-cli/agy-cli.md`、`fast-io-lite/external-cli/codex-cli.md`、`skills/orchestrator/SKILL.md`（不触碰 `.cursor` 下其他规则文件）。
+- **`codex` 同步目标（6 文件）**（默认 `$CODEX_HOME` 或 `~/.codex/`）：
   - `codex/rules/AGENTS.md` → `<CodexRoot>/AGENTS.md`（采用 `<!-- fast-io-lite:start --> ... <!-- fast-io-lite:end -->` 标记块幂等原子合并：新建、保留既有内容追加、单对合法标记原地替换并保留区块外用户内容；单边/倒序/多对损坏标记 fail-closed 报错并中止）。
   - `codex/docs/dispatch.md` → `<CodexRoot>/fast-io-lite/dispatch.md`
   - `codex/docs/worker-rules.md` → `<CodexRoot>/fast-io-lite/worker-rules.md`
+  - `shared/external-cli/agy-cli.md` → `<CodexRoot>/fast-io-lite/external-cli/agy-cli.md`
+  - `shared/external-cli/cursor-cli.md` → `<CodexRoot>/fast-io-lite/external-cli/cursor-cli.md`
   - `codex/skills/orchestrator/SKILL.md` → `<CodexRoot>/skills/orchestrator/SKILL.md`
 
 ```sh
