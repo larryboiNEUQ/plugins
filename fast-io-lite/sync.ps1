@@ -2,10 +2,11 @@
 [CmdletBinding()]
 param(
     [switch]$CheckOnly,
-    [ValidateSet('all', 'agy', 'cursor')]
+    [ValidateSet('all', 'agy', 'cursor', 'codex')]
     [string]$Target = 'all',
     [string]$AgyPluginDir = (Join-Path $HOME '.gemini\config\plugins\fast-io-lite'),
-    [string]$CursorRoot = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.cursor')
+    [string]$CursorRoot = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.cursor'),
+    [string]$CodexRoot = $(if (-not [string]::IsNullOrWhiteSpace($env:CODEX_HOME)) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' })
 )
 
 Set-StrictMode -Version Latest
@@ -44,6 +45,15 @@ if ($PSBoundParameters.ContainsKey('CursorRoot')) {
     }
     $nodeArgs.Add('--cursor-root') | Out-Null
     $nodeArgs.Add($resolvedCursor) | Out-Null
+}
+if ($PSBoundParameters.ContainsKey('CodexRoot')) {
+    $resolvedCodex = if ([string]::IsNullOrWhiteSpace($CodexRoot)) {
+        $CodexRoot
+    } else {
+        $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CodexRoot)
+    }
+    $nodeArgs.Add('--codex-root') | Out-Null
+    $nodeArgs.Add($resolvedCodex) | Out-Null
 }
 
 & $nodeCmd.Source @nodeArgs

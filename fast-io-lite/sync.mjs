@@ -11,17 +11,29 @@ const rootDir = path.dirname(__filename);
 
 const DEFAULT_AGY_PLUGIN_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'fast-io-lite');
 const DEFAULT_CURSOR_ROOT = path.join(path.dirname(path.dirname(rootDir)), '.cursor');
-const VALID_TARGETS = new Set(['all', 'agy', 'cursor']);
+const VALID_TARGETS = new Set(['all', 'agy', 'cursor', 'codex']);
+
+const CODEX_MARKER_START = '<!-- fast-io-lite:start -->';
+const CODEX_MARKER_END = '<!-- fast-io-lite:end -->';
+
+function getDefaultCodexRoot() {
+  const envHome = process.env.CODEX_HOME;
+  if (typeof envHome === 'string' && envHome.trim() !== '') {
+    return envHome.trim();
+  }
+  return path.join(os.homedir(), '.codex');
+}
 
 function printUsage() {
   console.log(`Usage: node fast-io-lite/sync.mjs [options]
 
 Options:
-  --check-only               Run all validations without writing any files
-  --target <all|agy|cursor>  Target host(s) to validate/sync (default: all)
-  --agy-plugin-dir <path>    AGY plugin destination (default: ~/.gemini/config/plugins/fast-io-lite)
-  --cursor-root <path>       Cursor .cursor destination (default: <parent-workspace>/.cursor)
-  -h, --help                 Show this help message`);
+  --check-only                     Run all validations without writing any files
+  --target <all|agy|cursor|codex>  Target host(s) to validate/sync (default: all)
+  --agy-plugin-dir <path>          AGY plugin destination (default: ~/.gemini/config/plugins/fast-io-lite)
+  --cursor-root <path>             Cursor .cursor destination (default: <parent-workspace>/.cursor)
+  --codex-root <path>              Codex config destination (default: $CODEX_HOME or ~/.codex)
+  -h, --help                       Show this help message`);
 }
 
 function expandTilde(inputPath) {
@@ -37,6 +49,7 @@ const KNOWN_OPTIONS = new Set([
   '--target',
   '--agy-plugin-dir',
   '--cursor-root',
+  '--codex-root',
   '-h',
   '--help',
 ]);
@@ -47,6 +60,7 @@ function parseArgs(argv) {
     target: 'all',
     agyPluginDir: DEFAULT_AGY_PLUGIN_DIR,
     cursorRoot: DEFAULT_CURSOR_ROOT,
+    codexRoot: getDefaultCodexRoot(),
     help: false,
   };
 
@@ -82,13 +96,15 @@ function parseArgs(argv) {
     if (flag === '--target') {
       const val = readValue().toLowerCase();
       if (!VALID_TARGETS.has(val)) {
-        throw new Error(`Invalid --target '${val}'. Expected one of: all, agy, cursor.`);
+        throw new Error(`Invalid --target '${val}'. Expected one of: all, agy, cursor, codex.`);
       }
       opts.target = val;
     } else if (flag === '--agy-plugin-dir') {
       opts.agyPluginDir = readValue();
     } else if (flag === '--cursor-root') {
       opts.cursorRoot = readValue();
+    } else if (flag === '--codex-root') {
+      opts.codexRoot = readValue();
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -136,26 +152,92 @@ function canonicalPath(targetPath) {
     : joined;
 }
 
-function isInsideOrEqualPath(candidatePath, baseDir) {
+function isSameOrSubpath(candidatePath, baseDir) {
   const base = canonicalPath(baseDir);
-  const check = (p) => {
-    const cand = canonicalPath(p);
-    if (cand === base) return true;
-    const rel = path.relative(base, cand);
-    return (
-      rel !== '' &&
-      rel !== '..' &&
-      !rel.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(rel)
-    );
-  };
-  return check(candidatePath) || check(path.dirname(path.resolve(candidatePath)));
+  const cand = canonicalPath(candidatePath);
+  if (cand === base) return true;
+  const rel = path.relative(base, cand);
+  return (
+    rel !== '' &&
+    rel !== '..' &&
+    !rel.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(rel)
+  );
+}
+
+function isInsideOrEqualPath(candidatePath, baseDir) {
+  return (
+    isSameOrSubpath(candidatePath, baseDir) ||
+    isSameOrSubpath(path.dirname(path.resolve(candidatePath)), baseDir)
+  );
+}
+
+function sha256HexBuffer(buf) {
+  const hash = crypto.createHash('sha256');
+  hash.update(buf);
+  return hash.digest('hex').toUpperCase();
 }
 
 function sha256Hex(filePath) {
-  const hash = crypto.createHash('sha256');
-  hash.update(fs.readFileSync(filePath));
-  return hash.digest('hex').toUpperCase();
+  return sha256HexBuffer(fs.readFileSync(filePath));
+}
+
+function findAllIndices(haystack, needle) {
+  const indices = [];
+  let offset = 0;
+  while (offset <= haystack.length) {
+    const found = haystack.indexOf(needle, offset);
+    if (found === -1) break;
+    indices.push(found);
+    offset = found + needle.length;
+  }
+  return indices;
+}
+
+function mergeCodexAgentsContent(sourceText, existingText) {
+  if (sourceText.includes(CODEX_MARKER_START) || sourceText.includes(CODEX_MARKER_END)) {
+    throw new Error('Source codex/rules/AGENTS.md must not contain fast-io-lite marker tags.');
+  }
+
+  const eol = existingText !== null && /\r\n/.test(existingText) ? '\r\n' : '\n';
+  const normalizedSource = sourceText.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+  const body = eol === '\r\n' ? normalizedSource.replace(/\n/g, '\r\n') : normalizedSource;
+  const block = `${CODEX_MARKER_START}${eol}${body}${eol}${CODEX_MARKER_END}`;
+
+  if (existingText === null) {
+    return `${block}${eol}`;
+  }
+
+  const starts = findAllIndices(existingText, CODEX_MARKER_START);
+  const ends = findAllIndices(existingText, CODEX_MARKER_END);
+
+  if (starts.length === 0 && ends.length === 0) {
+    if (existingText.length === 0) {
+      return `${block}${eol}`;
+    }
+    if (existingText.endsWith('\r\n\r\n') || existingText.endsWith('\n\n')) {
+      return `${existingText}${block}${eol}`;
+    }
+    if (existingText.endsWith('\r\n') || existingText.endsWith('\n')) {
+      return `${existingText}${eol}${block}${eol}`;
+    }
+    return `${existingText}${eol}${eol}${block}${eol}`;
+  }
+
+  if (starts.length === 1 && ends.length === 1) {
+    if (starts[0] > ends[0]) {
+      throw new Error(
+        `Corrupted fast-io-lite markers in AGENTS.md: '${CODEX_MARKER_END}' appears before '${CODEX_MARKER_START}'.`,
+      );
+    }
+    const prefix = existingText.slice(0, starts[0]);
+    const suffix = existingText.slice(ends[0] + CODEX_MARKER_END.length);
+    return `${prefix}${block}${suffix}`;
+  }
+
+  throw new Error(
+    `Corrupted fast-io-lite markers in AGENTS.md: expected 0 or 1 valid pair, found ${starts.length} start marker(s) and ${ends.length} end marker(s).`,
+  );
 }
 
 function parseStrictJsonObject(rawText) {
@@ -246,6 +328,54 @@ function allCliModelArgsArePlaceholders(markdownText) {
   return found > 0;
 }
 
+function cleanupTempFiles(stagedItems) {
+  for (const item of stagedItems) {
+    if (item.tmpPath && pathExists(item.tmpPath)) {
+      try {
+        fs.rmSync(item.tmpPath, { force: true });
+      } catch {
+        // ignore cleanup failure
+      }
+    }
+  }
+}
+
+function rollbackCommitted(committedItems) {
+  const rollbackErrors = [];
+  for (let i = committedItems.length - 1; i >= 0; i -= 1) {
+    const item = committedItems[i];
+    let restoreTmp = null;
+    try {
+      if (item.existed) {
+        const nonce = crypto.randomBytes(4).toString('hex');
+        restoreTmp = `${item.pair.dst}.rollback.${process.pid}.${nonce}`;
+        fs.writeFileSync(restoreTmp, item.origBytes);
+        if (typeof item.origMode === 'number') {
+          try {
+            fs.chmodSync(restoreTmp, item.origMode);
+          } catch {
+            // best-effort mode restore
+          }
+        }
+        fs.renameSync(restoreTmp, item.pair.dst);
+        restoreTmp = null;
+      } else if (pathExists(item.pair.dst)) {
+        fs.rmSync(item.pair.dst, { force: true });
+      }
+    } catch (err) {
+      if (restoreTmp && pathExists(restoreTmp)) {
+        try {
+          fs.rmSync(restoreTmp, { force: true });
+        } catch {
+          // ignore cleanup failure
+        }
+      }
+      rollbackErrors.push(`${item.pair.dst}: ${err.message}`);
+    }
+  }
+  return rollbackErrors;
+}
+
 function main() {
   let opts;
   try {
@@ -277,6 +407,10 @@ function main() {
     'cursor/docs/dispatch.md',
     'cursor/docs/worker-rules.md',
     'cursor/skills/orchestrator/SKILL.md',
+    'codex/rules/AGENTS.md',
+    'codex/docs/dispatch.md',
+    'codex/docs/worker-rules.md',
+    'codex/skills/orchestrator/SKILL.md',
   ];
 
   for (const rel of requiredFiles) {
@@ -286,10 +420,15 @@ function main() {
     }
   }
 
-  const forbiddenPaths = ['cursor/docs/external-cli', 'cursor/external-cli'];
+  const forbiddenPaths = [
+    'cursor/docs/external-cli',
+    'cursor/external-cli',
+    'codex/docs/external-cli',
+    'codex/external-cli',
+  ];
   for (const rel of forbiddenPaths) {
     if (pathExists(path.join(rootDir, rel))) {
-      addError(`Forbidden path exists on Cursor side: ${rel}`);
+      addError(`Forbidden path exists: ${rel}`);
     }
   }
 
@@ -323,14 +462,28 @@ function main() {
     'cursor/docs/dispatch.md',
     'cursor/docs/worker-rules.md',
     'cursor/skills/orchestrator/SKILL.md',
+    'codex/rules/AGENTS.md',
+    'codex/docs/dispatch.md',
+    'codex/docs/worker-rules.md',
+    'codex/skills/orchestrator/SKILL.md',
   ];
 
-  const dispatchFiles = new Set(['agy/docs/dispatch.md', 'cursor/docs/dispatch.md']);
+  const dispatchFiles = new Set([
+    'agy/docs/dispatch.md',
+    'cursor/docs/dispatch.md',
+    'codex/docs/dispatch.md',
+  ]);
   const cursorDocFiles = new Set([
     'cursor/rules/fast-io-lite.mdc',
     'cursor/docs/dispatch.md',
     'cursor/docs/worker-rules.md',
     'cursor/skills/orchestrator/SKILL.md',
+  ]);
+  const codexDocFiles = new Set([
+    'codex/rules/AGENTS.md',
+    'codex/docs/dispatch.md',
+    'codex/docs/worker-rules.md',
+    'codex/skills/orchestrator/SKILL.md',
   ]);
   const externalCliFiles = new Set([
     'agy/docs/external-cli/codex-cli.md',
@@ -342,7 +495,7 @@ function main() {
     {
       name: 'hardcoded-model-name',
       regex:
-        /\b(neon|hydrogen|astra|sol|opus|gpt-[a-z0-9][\w.-]*|claude-[a-z0-9][\w.-]*|gemini-[a-z0-9][\w.-]*|o[134](?:-[a-z0-9][\w.-]*)?)\b/i,
+        /\b(neon|hydrogen|helium|terra|astra|sol|opus|fable|gpt-[a-z0-9][\w.-]*|claude-[a-z0-9][\w.-]*|gemini-[a-z0-9][\w.-]*|o[134](?:-[a-z0-9][\w.-]*)?)\b/i,
     },
     { name: 'hardcoded-drive-path', regex: /C:\\repos/i },
     {
@@ -374,6 +527,13 @@ function main() {
     },
   ];
 
+  const codexOnlyPatterns = [
+    {
+      name: 'codex-external-cli-leak',
+      regex: /external-cli|cursor-cli|codex-cli|--permission-mode|--prompt-file/i,
+    },
+  ];
+
   const externalCliPatterns = [{ name: 'overlay-wording', regex: /\boverlay\b/i }];
 
   const agyCorePatterns = [
@@ -390,6 +550,7 @@ function main() {
     const patterns = [...commonPatterns];
     if (dispatchFiles.has(rel)) patterns.push(...dispatchPatterns);
     if (cursorDocFiles.has(rel)) patterns.push(...cursorOnlyPatterns);
+    if (codexDocFiles.has(rel)) patterns.push(...codexOnlyPatterns);
     if (externalCliFiles.has(rel)) patterns.push(...externalCliPatterns);
     if (agyCoreFiles.has(rel)) patterns.push(...agyCorePatterns);
     if (rel === 'agy/docs/external-cli/codex-cli.md') {
@@ -422,13 +583,13 @@ function main() {
     {
       name: 'repo-root-slot',
       regex: /仓库根与可写边界：/,
-      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md'],
+      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md', 'codex/docs/dispatch.md'],
       fix: 'restore the repo-root field in the Block 2 brief template',
     },
     {
       name: 'what-only-brief',
       regex: /只写 What/,
-      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md'],
+      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md', 'codex/docs/dispatch.md'],
       fix: 'restore the What-only rule above the Block 2 brief template',
     },
     {
@@ -437,8 +598,10 @@ function main() {
       files: [
         'agy/rules/AGENTS.md',
         'cursor/rules/fast-io-lite.mdc',
+        'codex/rules/AGENTS.md',
         'agy/docs/worker-rules.md',
         'cursor/docs/worker-rules.md',
+        'codex/docs/worker-rules.md',
       ],
       fix: 'restore the repo-root anchor clause (section 0 Project Agent bullet / worker rule 1)',
     },
@@ -455,19 +618,31 @@ function main() {
     {
       name: 'orchestrator-manual-only',
       regex: /^disable-model-invocation:\s*true\s*$/m,
-      files: ['agy/skills/orchestrator/SKILL.md', 'cursor/skills/orchestrator/SKILL.md'],
-      fix: 'restore disable-model-invocation: true in SKILL.md frontmatter',
+      files: [
+        'agy/skills/orchestrator/SKILL.md',
+        'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
+      ],
+      fix: 'restore unique disable-model-invocation: true in SKILL.md YAML frontmatter',
     },
     {
       name: 'repo-anchor-rule',
       regex: /\*\*Repo anchor\*\*:[^\r\n]*target repo root/,
-      files: ['agy/skills/orchestrator/SKILL.md', 'cursor/skills/orchestrator/SKILL.md'],
+      files: [
+        'agy/skills/orchestrator/SKILL.md',
+        'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
+      ],
       fix: 'restore the Repo anchor bullet under Precedence and scope',
     },
     {
       name: 'brief-contract',
       regex: /\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*target repo root/,
-      files: ['agy/skills/orchestrator/SKILL.md', 'cursor/skills/orchestrator/SKILL.md'],
+      files: [
+        'agy/skills/orchestrator/SKILL.md',
+        'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
+      ],
       fix: 'restore What-only and target repo root in Worker brief contract',
     },
     {
@@ -476,10 +651,53 @@ function main() {
       files: [
         'agy/docs/dispatch.md',
         'cursor/docs/dispatch.md',
+        'codex/docs/dispatch.md',
         'agy/skills/orchestrator/SKILL.md',
         'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
       ],
       fix: 'restore the worker-rules.md kickoff reference',
+    },
+    {
+      name: 'codex-model-table-ref',
+      regex: /pstack-models\.md/,
+      files: [
+        'codex/rules/AGENTS.md',
+        'codex/docs/dispatch.md',
+        'codex/docs/worker-rules.md',
+        'codex/skills/orchestrator/SKILL.md',
+      ],
+      fix: 'restore direct reference to ${CODEX_HOME:-~/.codex}/pstack-models.md',
+    },
+    {
+      name: 'codex-dispatch-ref',
+      regex: /fast-io-lite\/dispatch\.md/,
+      files: ['codex/rules/AGENTS.md'],
+      fix: 'restore fast-io-lite/dispatch.md reference in codex/rules/AGENTS.md',
+    },
+    {
+      name: 'codex-pr-archive-gate',
+      regex: /PR\/MR[\s\S]*archive\//,
+      files: ['codex/rules/AGENTS.md'],
+      fix: 'restore default PR/MR merge and archive/<branch> tag gate',
+    },
+    {
+      name: 'codex-spawn-contract',
+      regex: /collaboration\.spawn_agent[\s\S]*reasoning_effort[\s\S]*fork_turns="none"/,
+      files: ['codex/docs/dispatch.md', 'codex/skills/orchestrator/SKILL.md'],
+      fix: 'restore Codex native subagent dispatch contract (collaboration.spawn_agent, reasoning_effort, fork_turns="none")',
+    },
+    {
+      name: 'codex-effort-ladder',
+      regex: /low\s*<\s*medium\s*<\s*high\s*<\s*xhigh/,
+      files: ['codex/docs/dispatch.md', 'codex/skills/orchestrator/SKILL.md'],
+      fix: 'restore dynamic effort ladder (low < medium < high < xhigh)',
+    },
+    {
+      name: 'codex-same-family-review',
+      regex: /same-family/i,
+      files: ['codex/skills/orchestrator/SKILL.md'],
+      fix: 'restore honest same-family independent review disclosure in Phase 4',
     },
     {
       name: 'codex-cli-syntax',
@@ -540,6 +758,19 @@ function main() {
     }
   }
 
+  const codexAgentsSrc = path.join(rootDir, 'codex/rules/AGENTS.md');
+  if (isRegularFile(codexAgentsSrc)) {
+    const codexAgentsText = fs.readFileSync(codexAgentsSrc, 'utf8');
+    if (
+      codexAgentsText.includes(CODEX_MARKER_START) ||
+      codexAgentsText.includes(CODEX_MARKER_END)
+    ) {
+      addError(
+        `Contract violation [codex-source-markers] in codex/rules/AGENTS.md: source must not embed '${CODEX_MARKER_START}' or '${CODEX_MARKER_END}'.`,
+      );
+    }
+  }
+
   // 3. AGY plugin validation (when Target includes agy and agy CLI is available)
   if (opts.target === 'all' || opts.target === 'agy') {
     const agySrcDir = path.join(rootDir, 'agy');
@@ -589,24 +820,39 @@ function main() {
 
   // 3b. Preflight destination paths (even in --check-only so bad targets fail closed)
   const syncPairs = [];
+  const activeRoots = [];
 
   if (opts.target === 'all' || opts.target === 'agy') {
     if (!opts.agyPluginDir || opts.agyPluginDir.trim() === '') {
       addError('--agy-plugin-dir cannot be empty.');
     } else {
       const resolvedAgyDir = path.resolve(expandTilde(opts.agyPluginDir));
+      activeRoots.push({ flag: '--agy-plugin-dir', dir: resolvedAgyDir });
       const agyMap = [
-        { rel: 'agy/plugin.json', dstRel: 'plugin.json' },
-        { rel: 'agy/rules/AGENTS.md', dstRel: 'rules/AGENTS.md' },
-        { rel: 'agy/docs/dispatch.md', dstRel: 'docs/dispatch.md' },
-        { rel: 'agy/docs/worker-rules.md', dstRel: 'docs/worker-rules.md' },
-        { rel: 'agy/docs/external-cli/codex-cli.md', dstRel: 'docs/external-cli/codex-cli.md' },
-        { rel: 'agy/docs/external-cli/cursor-cli.md', dstRel: 'docs/external-cli/cursor-cli.md' },
-        { rel: 'agy/skills/orchestrator/SKILL.md', dstRel: 'skills/orchestrator/SKILL.md' },
+        { rel: 'agy/plugin.json', dstRel: 'plugin.json', mode: 'copy' },
+        { rel: 'agy/rules/AGENTS.md', dstRel: 'rules/AGENTS.md', mode: 'copy' },
+        { rel: 'agy/docs/dispatch.md', dstRel: 'docs/dispatch.md', mode: 'copy' },
+        { rel: 'agy/docs/worker-rules.md', dstRel: 'docs/worker-rules.md', mode: 'copy' },
+        {
+          rel: 'agy/docs/external-cli/codex-cli.md',
+          dstRel: 'docs/external-cli/codex-cli.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'agy/docs/external-cli/cursor-cli.md',
+          dstRel: 'docs/external-cli/cursor-cli.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'agy/skills/orchestrator/SKILL.md',
+          dstRel: 'skills/orchestrator/SKILL.md',
+          mode: 'copy',
+        },
       ];
       for (const item of agyMap) {
         syncPairs.push({
           rel: item.rel,
+          mode: item.mode,
           src: path.resolve(rootDir, item.rel),
           dst: path.resolve(resolvedAgyDir, item.dstRel),
         });
@@ -619,18 +865,77 @@ function main() {
       addError('--cursor-root cannot be empty.');
     } else {
       const resolvedCursorRoot = path.resolve(expandTilde(opts.cursorRoot));
+      activeRoots.push({ flag: '--cursor-root', dir: resolvedCursorRoot });
       const cursorMap = [
-        { rel: 'cursor/rules/fast-io-lite.mdc', dstRel: 'rules/fast-io-lite.mdc' },
-        { rel: 'cursor/docs/dispatch.md', dstRel: 'fast-io-lite/dispatch.md' },
-        { rel: 'cursor/docs/worker-rules.md', dstRel: 'fast-io-lite/worker-rules.md' },
-        { rel: 'cursor/skills/orchestrator/SKILL.md', dstRel: 'skills/orchestrator/SKILL.md' },
+        { rel: 'cursor/rules/fast-io-lite.mdc', dstRel: 'rules/fast-io-lite.mdc', mode: 'copy' },
+        { rel: 'cursor/docs/dispatch.md', dstRel: 'fast-io-lite/dispatch.md', mode: 'copy' },
+        {
+          rel: 'cursor/docs/worker-rules.md',
+          dstRel: 'fast-io-lite/worker-rules.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'cursor/skills/orchestrator/SKILL.md',
+          dstRel: 'skills/orchestrator/SKILL.md',
+          mode: 'copy',
+        },
       ];
       for (const item of cursorMap) {
         syncPairs.push({
           rel: item.rel,
+          mode: item.mode,
           src: path.resolve(rootDir, item.rel),
           dst: path.resolve(resolvedCursorRoot, item.dstRel),
         });
+      }
+    }
+  }
+
+  if (opts.target === 'all' || opts.target === 'codex') {
+    if (!opts.codexRoot || opts.codexRoot.trim() === '') {
+      addError('--codex-root cannot be empty.');
+    } else {
+      const resolvedCodexRoot = path.resolve(expandTilde(opts.codexRoot));
+      activeRoots.push({ flag: '--codex-root', dir: resolvedCodexRoot });
+      const codexMap = [
+        { rel: 'codex/rules/AGENTS.md', dstRel: 'AGENTS.md', mode: 'merge-marker-block' },
+        { rel: 'codex/docs/dispatch.md', dstRel: 'fast-io-lite/dispatch.md', mode: 'copy' },
+        {
+          rel: 'codex/docs/worker-rules.md',
+          dstRel: 'fast-io-lite/worker-rules.md',
+          mode: 'copy',
+        },
+        {
+          rel: 'codex/skills/orchestrator/SKILL.md',
+          dstRel: 'skills/orchestrator/SKILL.md',
+          mode: 'copy',
+        },
+      ];
+      for (const item of codexMap) {
+        syncPairs.push({
+          rel: item.rel,
+          mode: item.mode,
+          src: path.resolve(rootDir, item.rel),
+          dst: path.resolve(resolvedCodexRoot, item.dstRel),
+        });
+      }
+    }
+  }
+
+  for (const active of activeRoots) {
+    if (isInsideOrEqualPath(active.dir, rootDir)) {
+      addError(`Refusing to sync into source package tree (${active.flag}): ${active.dir}`);
+    }
+  }
+
+  for (let i = 0; i < activeRoots.length; i += 1) {
+    for (let j = i + 1; j < activeRoots.length; j += 1) {
+      const a = activeRoots[i];
+      const b = activeRoots[j];
+      if (isSameOrSubpath(a.dir, b.dir) || isSameOrSubpath(b.dir, a.dir)) {
+        addError(
+          `Overlapping sync targets: ${a.flag} (${a.dir}) and ${b.flag} (${b.dir}) must be disjoint.`,
+        );
       }
     }
   }
@@ -649,6 +954,21 @@ function main() {
       continue;
     }
     seenDestinations.set(canonDst, pair.rel);
+
+    if (pathExists(pair.dst) && !isRegularFile(pair.dst)) {
+      addError(`Destination path exists and is not a regular file: ${pair.dst}`);
+      continue;
+    }
+
+    if (pair.mode === 'merge-marker-block' && isRegularFile(pair.src)) {
+      try {
+        const srcText = fs.readFileSync(pair.src, 'utf8');
+        const existingText = isRegularFile(pair.dst) ? fs.readFileSync(pair.dst, 'utf8') : null;
+        mergeCodexAgentsContent(srcText, existingText);
+      } catch (err) {
+        addError(`Failed preflight marker merge for ${pair.dst}: ${err.message}`);
+      }
+    }
   }
 
   if (errors.length > 0) {
@@ -663,54 +983,114 @@ function main() {
     process.exit(0);
   }
 
-  // 4. Atomic sync
+  // 4. Two-phase SHA256 atomic sync with rollback
+  // Phase 1: stage every target file (including marker-merged AGENTS.md) and verify staged SHA256 before any commit
+  const staged = [];
+  try {
+    for (const pair of syncPairs) {
+      const dstDir = path.dirname(pair.dst);
+      fs.mkdirSync(dstDir, { recursive: true });
 
-  for (const pair of syncPairs) {
-    const dstDir = path.dirname(pair.dst);
-    fs.mkdirSync(dstDir, { recursive: true });
-
-    const srcHash = sha256Hex(pair.src);
-    const nonce = crypto.randomBytes(4).toString('hex');
-    const tmp = `${pair.dst}.tmp.${process.pid}.${nonce}`;
-
-    try {
-      fs.copyFileSync(pair.src, tmp);
-      const tmpHash = sha256Hex(tmp);
-      if (tmpHash !== srcHash) {
-        throw new Error(`Staged SHA256 mismatch for ${pair.rel}: src=${srcHash} tmp=${tmpHash}`);
+      const existed = pathExists(pair.dst);
+      let origBytes = null;
+      let origMode = null;
+      if (existed) {
+        if (!isRegularFile(pair.dst)) {
+          throw new Error(`Destination path exists and is not a regular file: ${pair.dst}`);
+        }
+        origBytes = fs.readFileSync(pair.dst);
+        origMode = fs.statSync(pair.dst).mode;
       }
-      fs.renameSync(tmp, pair.dst);
-    } catch (err) {
-      if (pathExists(tmp)) {
+
+      let expectedBytes;
+      if (pair.mode === 'merge-marker-block') {
+        const srcText = fs.readFileSync(pair.src, 'utf8');
+        const existingText = existed ? origBytes.toString('utf8') : null;
+        const mergedText = mergeCodexAgentsContent(srcText, existingText);
+        expectedBytes = Buffer.from(mergedText, 'utf8');
+      } else {
+        expectedBytes = fs.readFileSync(pair.src);
+      }
+
+      const expectedHash = sha256HexBuffer(expectedBytes);
+      const nonce = crypto.randomBytes(4).toString('hex');
+      const tmpPath = `${pair.dst}.tmp.${process.pid}.${nonce}`;
+
+      const entry = {
+        pair,
+        existed,
+        origBytes,
+        origMode,
+        expectedHash,
+        tmpPath,
+      };
+      staged.push(entry);
+
+      fs.writeFileSync(tmpPath, expectedBytes);
+      if (existed && typeof origMode === 'number') {
         try {
-          fs.rmSync(tmp, { force: true });
+          fs.chmodSync(tmpPath, origMode);
         } catch {
-          // ignore cleanup failure
+          // best-effort preserve permissions on existing destination
         }
       }
-      console.error(`[FAIL] Sync failed for ${pair.rel} -> ${pair.dst}: ${err.message}`);
-      process.exit(1);
+
+      const tmpHash = sha256Hex(tmpPath);
+      if (tmpHash !== expectedHash) {
+        throw new Error(
+          `Staged SHA256 mismatch for ${pair.rel}: expected=${expectedHash} tmp=${tmpHash}`,
+        );
+      }
     }
+  } catch (err) {
+    cleanupTempFiles(staged);
+    console.error(`[FAIL] Phase 1 staging failed (no destination files modified): ${err.message}`);
+    process.exit(1);
   }
 
-  // 5. Post-sync full SHA256 verification
-  for (const pair of syncPairs) {
-    const srcHash = sha256Hex(pair.src);
-    if (!isRegularFile(pair.dst)) {
-      console.error(`[FAIL] Target file missing after sync: ${pair.dst}`);
-      process.exit(1);
+  // Phase 2: commit all staged files atomically and verify full post-sync SHA256; rollback on any error
+  const committed = [];
+  try {
+    for (const entry of staged) {
+      fs.renameSync(entry.tmpPath, entry.pair.dst);
+      entry.tmpPath = null;
+      committed.push(entry);
     }
-    const dstHash = sha256Hex(pair.dst);
-    if (dstHash !== srcHash) {
-      console.error(
-        `[FAIL] Post-sync SHA256 mismatch for ${pair.dst}: src=${srcHash} dst=${dstHash}`,
-      );
-      process.exit(1);
+
+    // 5. Post-sync full SHA256 verification
+    for (const entry of staged) {
+      if (!isRegularFile(entry.pair.dst)) {
+        throw new Error(`Target file missing after sync: ${entry.pair.dst}`);
+      }
+      const dstHash = sha256Hex(entry.pair.dst);
+      if (dstHash !== entry.expectedHash) {
+        throw new Error(
+          `Post-sync SHA256 mismatch for ${entry.pair.dst}: expected=${entry.expectedHash} dst=${dstHash}`,
+        );
+      }
     }
-    console.log(`[SYNC] ${pair.rel} -> ${pair.dst} (SHA256=${dstHash.slice(0, 12)})`);
+  } catch (err) {
+    cleanupTempFiles(staged);
+    const rollbackErrors = rollbackCommitted(committed);
+    console.error(`[FAIL] Phase 2 sync failed: ${err.message}`);
+    if (rollbackErrors.length > 0) {
+      for (const rbErr of rollbackErrors) {
+        console.error(`[FAIL] Rollback error: ${rbErr}`);
+      }
+    } else {
+      console.error(`[INFO] Rolled back ${committed.length} committed file(s) to pre-sync state.`);
+    }
+    process.exit(1);
   }
 
-  console.log(`[OK] Synced ${syncPairs.length} file(s) cleanly (Target=${opts.target}).`);
+  for (const entry of staged) {
+    const modeNote = entry.pair.mode === 'merge-marker-block' ? 'merged marker block, ' : '';
+    console.log(
+      `[SYNC] ${entry.pair.rel} -> ${entry.pair.dst} (${modeNote}SHA256=${entry.expectedHash.slice(0, 12)})`,
+    );
+  }
+
+  console.log(`[OK] Synced ${staged.length} file(s) cleanly (Target=${opts.target}).`);
   process.exit(0);
 }
 

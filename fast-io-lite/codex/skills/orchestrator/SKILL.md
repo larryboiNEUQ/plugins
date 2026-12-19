@@ -1,0 +1,60 @@
+---
+name: orchestrator
+description: Manual coordinator-style four-phase orchestration mode for complex or high-stakes tasks. Separates fact gathering, pre-work planning, execution, and fresh independent review across configured roles without hardcoding models.
+disable-model-invocation: true
+---
+
+# Orchestrator
+
+Standalone Codex-native coordinator mode invoked manually when complex or high-stakes work needs a strict four-phase closed loop. Routes roles via `${CODEX_HOME:-~/.codex}/pstack-models.md` (default `~/.codex/pstack-models.md`) and Codex native subagent dispatch (`collaboration.spawn_agent` or the host's actual subagent tool), without hardcoding model names.
+
+## Precedence and scope
+
+- **Codex-native dispatch contract**: Inspect the active Codex subagent tool schema before dispatching; pass `model` and `reasoning_effort` as separate parameters (never append effort or `-fast` to a model ID), and pass `fork_turns="none"` whenever overriding model or effort. Apply the dynamic effort ladder `low < medium < high < xhigh` independently per task from `# budget:` (`small` -> `medium`, `medium` -> `high`, `large` -> `xhigh`), stepping down to the nearest supported value on rejection and honoring explicit operator overrides. Respect actual concurrency limits (including the parent) by queuing excess seats rather than dropping them, and collect all child work before returning. Never call AGY or Cursor host tools.
+- **Uniform scope**: Apply this four-phase loop to both **code changes** and **complex read-only work** (bug diagnosis, architecture analysis, design).
+- **Pause on irreversible writes**: Stop and ask the operator before force-pushing shared branches, deploying, deleting data, or sending external messages.
+- **Repo anchor**: Run every phase (research, planning, execution, review) with the target repo root or assigned worktree as working directory; prepare explicit `git worktree` checkouts under `<repo>/.worktrees/` or an operator-agreed directory for isolated writes. Ask when the target repo is ambiguous.
+
+## Four-phase closed loop
+
+### Phase 1 — Research (Fact Gathering)
+
+Gather verified file paths, line references, constraints, or reproduction evidence before planning.
+
+- **Parallel reads**: Fan out independent read-only research concurrently across disjoint areas via Codex subagents (`collaboration.spawn_agent`, `fork_turns="none"` when overriding model/effort, queued within concurrency slots); require concise summaries with exact paths rather than raw logs.
+- **Read-only worker fence**: Explicitly prohibit edits in every research brief and run `git status` afterward to verify the working tree stayed clean.
+
+### Phase 2 — Pre-work Planning (`# planning:`)
+
+Send a self-contained fact packet (goal, verified paths, constraints, open questions) to `# planning:` in `${CODEX_HOME:-~/.codex}/pstack-models.md` via a fresh read-only Codex subagent (`fork_turns="none"` when overriding model/effort, explicit no-edit fence, verified with `git status` afterward).
+
+- Require **falsifiable acceptance predicates** (exact command and expected exit/output) and a **before-change baseline** for bug fixes or performance work.
+- For write tasks, persist multi-step plans or decision trails to a scratch/plan file so state survives context compaction; for strictly read-only tasks, keep the plan in the conversation without writing repository files.
+- If `# planning:` is absent, fall back to `judgment and prose` (or the `main session` if unconfigured) with the same requirements.
+- Skip Phase 2 only for trivial 1-2 step tasks or when the implementation plan is already settled verbatim in the handoff, and state why.
+
+### Phase 3 — Orchestration and Execution (`main session` + Codex subagents)
+
+The `main session` (Project Agent, or delegated worker executing a settled brief) drives execution.
+
+- **Direct vs. delegated**: Execute single-stream routine edits, local repro, and test runs directly (Phase 4 guarantees review separation); delegate parallel disjoint workstreams, worktree-isolated code edits, or context-heavy slices via `collaboration.spawn_agent` (or the active host subagent tool, with `fork_turns="none"` for model/effort overrides and an explicit `git worktree` prepared under `<repo>/.worktrees/` for each concurrent writer).
+- **Isolated writes**: Assign each file a single writer across all worktrees, and give each parallel writer its own explicit `git worktree`.
+- **Continue vs. spawn fresh**: Reuse an existing idle subagent only on high context overlap (retrying a failure in its checkout/worktree). Spawn fresh on phase changes, new modules, or drifted workers.
+- **Worker brief contract**: Start every delegated kickoff with `Read <absolute path to ${CODEX_HOME:-~/.codex}/fast-io-lite/worker-rules.md> before anything else.` (default `~/.codex/fast-io-lite/worker-rules.md`; expand absolute paths on Windows). Make each brief **self-contained and What-only** (goal and settled constraints, target repo root, entry pointers, worktree/scope fence, acceptance command) — never pass "based on prior findings"; leave repo-discoverable logic and implementation steps to the worker unless already settled verbatim. Forbid unrequested gates, out-of-scope refactors, worktree/branch deletion, new worktree/PR creation, and irreversible writes; require concise summaries back.
+
+### Phase 4 — Fresh Independent Review (`interrogate reviewers`)
+
+Before declaring done, send the final artifact (code diff or read-only report) to a **fresh**, read-only Codex subagent reviewer (`fork_turns="none"` when overriding model/effort, explicit no-edit fence, `git status` check afterward). Never reuse implementation context or rubber-stamp self-reports. If running inside an isolated process where no fresh read-only review invocation is available, report `INCONCLUSIVE` rather than self-approving.
+
+- **`small` tier** (`<= 5` files and `<= 300` changed lines in one top-level module, or routine read-only report): single-seat read-only `<small>` model from `<large>|<small>` in `interrogate reviewers` (no extra worktree). If no tiered pair is configured, use the first reviewer seat as a fresh read-only check, or mark `INCONCLUSIVE` if no seat is available.
+- **`large` tier** (`> 5` files, `> 300` changed lines, `>= 2` top-level modules, architecture/data-model/protocol/concurrency/permissions/state-machine changes, high-risk diagnosis, or explicit full review): full `interrogate reviewers` panel (each seat spawned as a separate fresh agent and queued within concurrency limits; read-only fence on non-mutating checks, explicit `git worktree` only if verification commands mutate state).
+- **Same-family cross-seat honesty**: When configured reviewer seats share the same model family/vendor as the parent or implementer (no cross-family reviewer pool available), still run each seat as a fresh independent context, and explicitly label the review as **same-family independent review** (never claim cross-family diversity or silently substitute unconfigured vendors).
+- **Evidence bar and blocking boundary**: Act only on findings proven by file/line evidence, diff defect, or repro command. Block only on defects introduced or worsened by this work or failures against its acceptance predicates; note unrelated pre-existing base issues in one line without blocking.
+- **Convergence cap**: After every finding-driven fix, re-run verification and obtain fresh review of the updated artifact. Cap automatic rework at **2 rounds**; surface unresolved evidence to the operator.
+
+## Final reply contract
+
+1. **Verdict**: `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE` (`INCONCLUSIVE` is never a pass).
+2. **Tier and planning**: `small` or `large` (with measured scope), and `# planning:` decisions or skip reason.
+3. **Review outcome**: Findings fixed or rejected with evidence, same-family review disclosure (when applicable), pre-existing issues noted, and review rounds run.
+4. **Verification**: Exact before/after or final command outputs on the real artifact.
