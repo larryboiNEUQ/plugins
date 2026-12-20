@@ -560,6 +560,10 @@ function main() {
       regex:
         /poteto-mode|poteto-help|\/pstack:|worker\.md|\[轮次:|\[pstack(?::|调用模型:)|pstack`?\s*统一入口|轮次回执|起始阶段|4 步清单/i,
     },
+    {
+      name: 'anthropic-vendor-shorthand',
+      regex: /(?<![A-Za-z0-9_])[Aa\uff21\uff41]\s*\u793e(?!\u533a)/,
+    },
   ];
 
   const dispatchPatterns = [
@@ -901,6 +905,23 @@ function main() {
         /agent -p --output-format text[\s\S]*--mode plan[\s\S]*agent --prompt-file <prompt-file> -m <model-id>[\s\S]*--permission-mode plan[\s\S]*--permission-mode acceptEdits/,
       files: ['shared/external-cli/cursor-cli.md'],
       fix: 'restore both modern print-mode (agent -p --output-format text / --mode plan) and legacy (--prompt-file / --permission-mode) contracts',
+    },
+    {
+      name: 'sequential-review-arbitration',
+      regex:
+        /(?=[\s\S]*\bOpenAI\b)(?=[\s\S]*\bAnthropic\b)(?=[\s\S]*(?:终裁|裁决|final arbitration|final ruling))(?=[\s\S]*(?:过度工程化|over-engineering))/,
+      files: [
+        'agy/docs/worker-rules.md',
+        'cursor/docs/worker-rules.md',
+        'codex/docs/worker-rules.md',
+        'agy/docs/dispatch.md',
+        'cursor/docs/dispatch.md',
+        'codex/docs/dispatch.md',
+        'agy/skills/orchestrator/SKILL.md',
+        'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
+      ],
+      fix: 'restore Scheme A sequential review guidance (OpenAI primary review, execution-session triage, Anthropic on-demand final arbitration for suspected over-engineering)',
     },
   ];
 
