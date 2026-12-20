@@ -19,6 +19,15 @@ fast-io-lite/
 │       ├── agy-cli.md
 │       ├── codex-cli.md
 │       └── cursor-cli.md
+├── presets/
+│   └── models/                             # 版本化推荐模型配置模板（仅参考与校验，sync.mjs 不自动同步）
+│       ├── README.md
+│       ├── agy-cursor/
+│       │   ├── agy.models.md
+│       │   └── cursor.pstack-models.mdc
+│       └── agy-codex/
+│           ├── agy.models.md
+│           └── codex.pstack-models.md
 ├── agy/                                    # Antigravity (agy) 插件包
 │   ├── plugin.json
 │   ├── rules/AGENTS.md
@@ -41,9 +50,16 @@ fast-io-lite/
     └── skills/orchestrator/SKILL.md
 ```
 
+## Model Presets (`presets/models/`)
+
+仓库内提供两套版本化推荐模型配置套餐（`agy-cursor` 与 `agy-codex`，详见 [`presets/models/README.md`](presets/models/README.md)）：
+
+- 仅作参考模板保存在仓库中；`sync.mjs` 对 `presets/models/` 执行轻量格式、双档重复前缀与私密路径/凭据校验，但**绝不将其同步进宿主安装目录，也不会覆盖本机已有模型表**。
+- 手动套用前请按 [`presets/models/README.md`](presets/models/README.md) 核对本机实时可用模型（`agy models` / `models_cache.json` / Cursor 模型列表）。
+
 ## Sync & Validate (`sync.mjs` / `sync.ps1`)
 
-`sync.mjs` 在任何写入前执行 fail-closed 校验（全部必填文件与双 `plugin.json` 解析、三端源目录禁止重复 `external-cli/` 检查、反腐化正则与自指前缀扫描、契约标记与唯一 `disable-model-invocation: true` 校验、目标目录重叠与防写回源树检查、`AGENTS.md` 标记块预检；当 `--target` 包含 `agy` 且本机有 `agy` CLI 时执行 `agy plugin validate --strict --json` 要求零 error/warning），通过后按矩阵执行两阶段 SHA256 原子同步（`--target all` 共 19 文件，含全量回读校验与失败回滚）：
+`sync.mjs` 在任何写入前执行 fail-closed 校验（全部必填文件与双 `plugin.json` 解析、三端源目录禁止重复 `external-cli/` 检查、核心插件反腐化正则与自指前缀扫描、契约标记与唯一 `disable-model-invocation: true` 校验、`presets/models/` 轻量格式与防泄露校验、目标目录重叠与防写回源树检查、`AGENTS.md` 标记块预检；当 `--target` 包含 `agy` 且本机有 `agy` CLI 时执行 `agy plugin validate --strict --json` 要求零 error/warning），通过后按矩阵执行两阶段 SHA256 原子同步（`--target all` 共 19 文件，不含 `presets/`，含全量回读校验与失败回滚）：
 
 - **`agy` 同步目标**（默认 `~/.gemini/config/plugins/fast-io-lite`，共 7 文件）：`plugin.json`、`rules/AGENTS.md`、`docs/dispatch.md`、`docs/worker-rules.md`、`docs/external-cli/codex-cli.md`、`docs/external-cli/cursor-cli.md`、`skills/orchestrator/SKILL.md`。
 - **`cursor` 同步目标**（默认上级工作区 `.cursor/`，共 6 文件）：`rules/fast-io-lite.mdc`、`fast-io-lite/dispatch.md`、`fast-io-lite/worker-rules.md`、`fast-io-lite/external-cli/agy-cli.md`、`fast-io-lite/external-cli/codex-cli.md`、`skills/orchestrator/SKILL.md`（不触碰 `.cursor` 下其他规则文件）。

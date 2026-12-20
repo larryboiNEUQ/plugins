@@ -325,17 +325,39 @@ function runAgyPluginValidate(agySrcDir) {
   return res;
 }
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripYamlFrontmatter(markdownText) {
+  const match = markdownText.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+  return match ? markdownText.slice(match[0].length) : markdownText;
+}
+
 function hasUniqueFrontmatterTrue(markdownText, keyName) {
   const match = markdownText.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) return false;
   const fmLines = match[1].split(/\r?\n/);
-  const keyRx = new RegExp(`^${keyName}:\\s*(.*?)\\s*$`);
+  const keyRx = new RegExp(`^${escapeRegExp(keyName)}:[ \\t]+(.*?)[ \\t]*$`);
   const matches = [];
   for (const line of fmLines) {
     const m = line.match(keyRx);
     if (m) matches.push(m[1]);
   }
   return matches.length === 1 && matches[0] === 'true';
+}
+
+function hasNonEmptyFrontmatterKey(markdownText, keyName) {
+  const match = markdownText.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match) return false;
+  const fmLines = match[1].split(/\r?\n/);
+  const keyRx = new RegExp(`^${escapeRegExp(keyName)}:[ \\t]+(.*?)[ \\t]*$`);
+  const matches = [];
+  for (const line of fmLines) {
+    const m = line.match(keyRx);
+    if (m) matches.push(m[1]);
+  }
+  return matches.length === 1 && matches[0].length > 0;
 }
 
 function allCliModelArgsArePlaceholders(markdownText) {
@@ -965,6 +987,124 @@ function main() {
       addError(
         `Contract violation [codex-source-markers] in codex/rules/AGENTS.md: source must not embed '${CODEX_MARKER_START}' or '${CODEX_MARKER_END}'.`,
       );
+    }
+  }
+
+  // 2c. Versioned model presets validation (presets/models/ is never synced into host install dirs)
+  const presetFiles = [
+    'presets/models/README.md',
+    'presets/models/agy-cursor/agy.models.md',
+    'presets/models/agy-cursor/cursor.pstack-models.mdc',
+    'presets/models/agy-codex/agy.models.md',
+    'presets/models/agy-codex/codex.pstack-models.md',
+  ];
+  const presetModelTables = new Set([
+    'presets/models/agy-cursor/agy.models.md',
+    'presets/models/agy-cursor/cursor.pstack-models.mdc',
+    'presets/models/agy-codex/agy.models.md',
+    'presets/models/agy-codex/codex.pstack-models.md',
+  ]);
+  const presetRequiredHeaders = ['# defaults', '# budget', '# orchestrator', '# planning'];
+  const presetRequiredRoles = [
+    'feature, refactoring',
+    'bug-fix',
+    'perf-issue',
+    'hillclimb',
+    'judgment and prose',
+    'arena runners',
+    'arena cross-judge pool',
+    'swarm workers',
+    'interrogate reviewers',
+  ];
+  const presetDuplicatePrefixRegex =
+    /(?:agy-cli|codex-cli|cursor-cli):[^,\s|`]+[ \t]*\|[ \t]*(?:agy-cli|codex-cli|cursor-cli):/i;
+  const presetSensitivePatterns = [
+    { name: 'preset-private-path-macos', regex: /\/Users\//, redact: false },
+    { name: 'preset-private-path-linux', regex: /\/home\/[A-Za-z0-9._-]+\//, redact: false },
+    { name: 'preset-private-path-windows', regex: /[A-Za-z]:\\{1,2}Users\\{1,2}/i, redact: false },
+    { name: 'preset-private-path-repos', regex: /[A-Za-z]:\\{1,2}repos\b/i, redact: false },
+    { name: 'preset-secret-sk', regex: /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]+/, redact: true },
+    { name: 'preset-secret-aiza', regex: /(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]*/, redact: true },
+    {
+      name: 'preset-secret-github',
+      regex: /(?<![A-Za-z0-9_-])(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_]*/,
+      redact: true,
+    },
+    { name: 'preset-secret-aws', regex: /(?<![A-Za-z0-9_-])AKIA[0-9A-Z]{16}\b/, redact: true },
+    {
+      name: 'preset-secret-pem',
+      regex: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/,
+      redact: true,
+    },
+    { name: 'preset-secret-bearer', regex: /\bBearer\s+[A-Za-z0-9._-]{16,}/, redact: true },
+  ];
+
+  for (const rel of presetFiles) {
+    const full = path.join(rootDir, rel);
+    if (!isRegularFile(full)) {
+      addError(`Missing required preset file: ${rel}`);
+      continue;
+    }
+
+    const text = fs.readFileSync(full, 'utf8');
+    const lines = text.split(/\r?\n/);
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      for (const pat of presetSensitivePatterns) {
+        const match = line.match(pat.regex);
+        if (match) {
+          const detail = pat.redact ? '<redacted>' : `'${match[0]}'`;
+          addError(`Preset violation [${pat.name}] in ${rel}:${i + 1} -> ${detail}`);
+        }
+      }
+    }
+
+    if (!presetModelTables.has(rel)) continue;
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const dupMatch = lines[i].match(presetDuplicatePrefixRegex);
+      if (dupMatch) {
+        addError(
+          `Preset violation [preset-duplicate-cli-prefix] in ${rel}:${i + 1} -> '${dupMatch[0]}'`,
+        );
+      }
+    }
+
+    if (rel.endsWith('.mdc')) {
+      if (!hasUniqueFrontmatterTrue(text, 'alwaysApply')) {
+        addError(
+          `Preset violation [preset-mdc-frontmatter] in ${rel}: must contain valid YAML frontmatter with unique 'alwaysApply: true'.`,
+        );
+      }
+      if (!hasNonEmptyFrontmatterKey(text, 'description')) {
+        addError(
+          `Preset violation [preset-mdc-frontmatter] in ${rel}: must contain unique non-empty 'description' in YAML frontmatter.`,
+        );
+      }
+    }
+
+    const body = rel.endsWith('.mdc') ? stripYamlFrontmatter(text) : text;
+
+    for (const header of presetRequiredHeaders) {
+      const headerKey = header.slice(2);
+      const headerRx = new RegExp(`^#[ \\t]*${escapeRegExp(headerKey)}:[ \\t]*[^\\s\\r\\n]+`, 'm');
+      if (!headerRx.test(body)) {
+        addError(
+          `Preset violation [preset-missing-header] in ${rel}: missing '${header}: <value>'.`,
+        );
+      }
+    }
+
+    for (const role of presetRequiredRoles) {
+      const escapedRole = escapeRegExp(role);
+      const roleRx = new RegExp(
+        `^(?:${escapedRole}:[ \\t]*[^\\s\`\\r\\n]+|-[ \\t]+\`${escapedRole}\`:[ \\t]*\`[^\`\\r\\n]*[^\\s\`\\r\\n][^\`\\r\\n]*\`)`,
+        'm',
+      );
+      if (!roleRx.test(body)) {
+        addError(`Preset violation [preset-missing-role] in ${rel}: missing role key '${role}'.`);
+      }
     }
   }
 
