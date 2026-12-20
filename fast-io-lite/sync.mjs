@@ -819,6 +819,103 @@ function main() {
     }
   }
 
+  // 2c. Versioned model presets validation (not synced into plugin/host install targets)
+  const presetFiles = [
+    { rel: 'presets/models/README.md', kind: 'readme' },
+    { rel: 'presets/models/agy-cursor/agy.models.md', kind: 'line-table' },
+    { rel: 'presets/models/agy-cursor/cursor.pstack-models.mdc', kind: 'cursor-mdc' },
+    { rel: 'presets/models/agy-codex/agy.models.md', kind: 'line-table' },
+    { rel: 'presets/models/agy-codex/codex.pstack-models.md', kind: 'codex-md' },
+  ];
+  const presetRequiredHeaders = ['defaults', 'budget', 'orchestrator', 'planning'];
+  const presetRequiredRoles = [
+    'feature, refactoring',
+    'bug-fix',
+    'perf-issue',
+    'hillclimb',
+    'judgment and prose',
+    'arena runners',
+    'arena cross-judge pool',
+    'swarm workers',
+    'interrogate reviewers',
+  ];
+  const presetDuplicateTierPrefixRegex =
+    /(agy-cli|codex-cli|cursor-cli):[^,\s`]+\s*\|\s*(agy-cli|codex-cli|cursor-cli):/i;
+  const presetPrivacySecretPatterns = [
+    { name: 'personal-unix-path', regex: /(?:\/Users\/|\/home\/)/ },
+    { name: 'personal-windows-path', regex: /[A-Za-z]:[\\/]Users[\\/]/i },
+    { name: 'hardcoded-drive-path', regex: /[A-Za-z]:[\\/]repos(?=$|[\\/\s"'`),])/i },
+    { name: 'secret-sk-prefix', regex: /(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]*/ },
+    { name: 'secret-google-api-key', regex: /\bAIza[0-9A-Za-z_-]*/ },
+    { name: 'secret-github-token', regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]*/ },
+    { name: 'secret-github-pat', regex: /\bgithub_pat_[A-Za-z0-9_]*/ },
+    { name: 'secret-aws-key', regex: /\bAKIA[0-9A-Z]{16}\b/ },
+    { name: 'secret-private-key', regex: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/ },
+  ];
+
+  for (const entry of presetFiles) {
+    const full = path.join(rootDir, entry.rel);
+    if (!isFile(full)) {
+      errors.push(`Missing required preset file: ${entry.rel}`);
+      continue;
+    }
+
+    const raw = fs.readFileSync(full, 'utf8');
+    const lines = raw.split(/\r?\n/);
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      for (const pat of presetPrivacySecretPatterns) {
+        const m = line.match(pat.regex);
+        if (m) {
+          errors.push(`Preset privacy/secret violation [${pat.name}] in ${entry.rel}:${i + 1} -> '${m[0].trim()}'`);
+        }
+      }
+      if (entry.kind !== 'readme') {
+        const dup = line.match(presetDuplicateTierPrefixRegex);
+        if (dup) {
+          errors.push(`Preset duplicate dual-tier prefix in ${entry.rel}:${i + 1} -> '${dup[0]}'`);
+        }
+      }
+    }
+
+    if (entry.kind === 'readme') continue;
+
+    let body = raw;
+    if (entry.kind === 'cursor-mdc') {
+      const fmMatch = raw.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/);
+      if (!fmMatch) {
+        errors.push(`Preset .mdc missing valid YAML frontmatter in ${entry.rel}`);
+      } else {
+        const fm = fmMatch[1];
+        if (!/^description:\s*\S/m.test(fm)) {
+          errors.push(`Preset .mdc frontmatter missing non-empty 'description' in ${entry.rel}`);
+        }
+        if (!/^alwaysApply:\s*true\s*$/m.test(fm)) {
+          errors.push(`Preset .mdc frontmatter missing 'alwaysApply: true' in ${entry.rel}`);
+        }
+        body = raw.slice(fmMatch[0].length);
+      }
+    }
+
+    for (const hdr of presetRequiredHeaders) {
+      const hdrRegex = new RegExp(`^#\\s*${hdr}:\\s*\\S`, 'm');
+      if (!hdrRegex.test(body)) {
+        errors.push(`Preset model table missing required header '# ${hdr}:' in ${entry.rel}`);
+      }
+    }
+
+    for (const role of presetRequiredRoles) {
+      const escapedRole = role.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const roleRegex = entry.kind === 'codex-md'
+        ? new RegExp(`^-\\s+\`${escapedRole}\`:\\s*\`[^\`\\r\\n]+\``, 'm')
+        : new RegExp(`^${escapedRole}:\\s*\\S`, 'm');
+      if (!roleRegex.test(body)) {
+        errors.push(`Preset model table missing required role '${role}' in ${entry.rel}`);
+      }
+    }
+  }
+
   // 3. AGY plugin validation (when target includes agy and agy CLI is available)
   if (opts.target === 'all' || opts.target === 'agy') {
     const agySrcDir = path.join(rootDir, 'agy');

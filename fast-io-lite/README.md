@@ -18,6 +18,15 @@ fast-io-lite/
 │       ├── agy-cli.md
 │       ├── codex-cli.md
 │       └── cursor-cli.md
+├── presets/
+│   └── models/                             # 版本化推荐 pstack 模型表快照（不自动同步/不覆盖本机）
+│       ├── README.md
+│       ├── agy-cursor/
+│       │   ├── agy.models.md
+│       │   └── cursor.pstack-models.mdc
+│       └── agy-codex/
+│           ├── agy.models.md
+│           └── codex.pstack-models.md
 ├── agy/                                    # Antigravity (agy) 插件包
 │   ├── plugin.json
 │   ├── rules/AGENTS.md
@@ -43,9 +52,17 @@ fast-io-lite/
         └── orchestrator/SKILL.md
 ```
 
+## Recommended Model Presets (`presets/models/`)
+
+`presets/models/` 存放版本化的推荐 `pstack` 跨宿主模型配置快照（当前含 `agy-cursor/` 与 `agy-codex/` 两套套餐，详见 [`presets/models/README.md`](presets/models/README.md)）：
+
+- **`sync.mjs` 不同步该目录、默认不覆盖本机模型表**：核心同步矩阵保持 `all=19`（`agy=7`、`cursor=6`、`codex=6`）不变，且核心插件文件继续执行严格的 `hardcoded-model-name` 反腐化扫描。
+- **`sync.mjs` 对 `presets/models/` 单独做轻量格式校验**：检查 5 份文件齐全、4 份模型表均含 `# defaults`/`# budget`/`# orchestrator`/`# planning` 与 9 个角色键、`.mdc` 含合法 `alwaysApply: true` frontmatter、拦截双档重复前缀笔误与私密路径/凭据泄露。
+- 套用前请按 [`presets/models/README.md`](presets/models/README.md) 核对本机实时可用模型列表，再手动复制到目标路径。
+
 ## Sync & Validate (`sync.mjs` / `sync.ps1`)
 
-`sync.mjs` 在任何写入前执行 fail-closed 校验（必填文件含 `shared/external-cli/{agy-cli,codex-cli,cursor-cli}.md` 与双 `plugin.json` 解析、禁止三端源目录下残留 `external-cli/`、反腐化与自调前缀正则扫描、跨宿主围栏与契约标记检查；当 `--target` 包含 `agy` 且本机有 `agy` CLI 时执行 `agy plugin validate --strict --json`），通过后按矩阵与两阶段 SHA256 原子同步到目标目录（不把宿主自己的 CLI 契约拷给自己；任意阶段失败自动回滚；`--target all` 共 19 文件）：
+`sync.mjs` 在任何写入前执行 fail-closed 校验（必填文件含 `shared/external-cli/{agy-cli,codex-cli,cursor-cli}.md` 与双 `plugin.json` 解析、禁止三端源目录下残留 `external-cli/`、反腐化与自调前缀正则扫描、跨宿主围栏与契约标记检查、`presets/models/` 独立轻量格式校验；当 `--target` 包含 `agy` 且本机有 `agy` CLI 时执行 `agy plugin validate --strict --json`），通过后按矩阵与两阶段 SHA256 原子同步到目标目录（不把宿主自己的 CLI 契约拷给自己，也不把 `presets/` 同步进目标目录；任意阶段失败自动回滚；`--target all` 共 19 文件）：
 
 - **`agy` 同步目标（7 文件）**（默认 `~/.gemini/config/plugins/fast-io-lite`）：`plugin.json`、`rules/AGENTS.md`、`docs/dispatch.md`、`docs/worker-rules.md`、`docs/external-cli/codex-cli.md`、`docs/external-cli/cursor-cli.md`、`skills/orchestrator/SKILL.md`。
 - **`cursor` 同步目标（6 文件）**（默认上级工作区 `.cursor/`）：`rules/fast-io-lite.mdc`、`fast-io-lite/dispatch.md`、`fast-io-lite/worker-rules.md`、`fast-io-lite/external-cli/agy-cli.md`、`fast-io-lite/external-cli/codex-cli.md`、`skills/orchestrator/SKILL.md`（不触碰 `.cursor` 下其他规则文件）。
