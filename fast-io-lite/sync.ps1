@@ -172,6 +172,7 @@ $commonPatterns = @(
     @{ Name = 'hardcoded-model-name'; Regex = '\b(neon|hydrogen|terra|astra|sol|opus)\b' }
     @{ Name = 'hardcoded-drive-path'; Regex = 'C:\\repos' }
     @{ Name = 'external-cli-coupling'; Regex = 'cursor-cli|agy-cursor|--permission-mode' }
+    @{ Name = 'anthropic-shorthand'; Regex = 'A\s*\u793e' }
 )
 
 $dispatchPatterns = @(
@@ -186,6 +187,12 @@ $dispatchFiles = @(
     'agy/docs/dispatch.md'
     'cursor/docs/dispatch.md'
     'codex/docs/dispatch.md'
+)
+
+$workerRulesFiles = @(
+    'agy/docs/worker-rules.md'
+    'cursor/docs/worker-rules.md'
+    'codex/docs/worker-rules.md'
 )
 
 $coreNoPstackFiles = @(
@@ -233,6 +240,9 @@ $contractMarkers = @(
     @{ Name = 'repo-anchor';      Regex = '\u4ed3\u5e93\u6839'; Files = @('agy/rules/AGENTS.md', 'cursor/rules/fast-io-lite.mdc', 'codex/rules/AGENTS.md', 'agy/docs/worker-rules.md', 'cursor/docs/worker-rules.md', 'codex/docs/worker-rules.md'); Fix = 'restore the repo-root anchor clause (section 0 Project Agent bullet / worker rule 1)' }
     @{ Name = 'repo-anchor-rule'; Regex = '\*\*Repo anchor\*\*:[^\r\n]*target repo root'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore the Repo anchor bullet under Precedence and scope' }
     @{ Name = 'brief-contract';   Regex = '\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*target repo root[^\r\n]*start phase'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore What-only, target repo root, and start phase in Worker brief contract' }
+    @{ Name = 'review-adjudication-worker';       Regex = 'interrogate reviewers[^\r\n]*OpenAI[^\r\n]*Anthropic[^\r\n]*(?:\u7ec8\u88c1|\u6700\u7ec8\u88c1\u51b3)'; Files = $workerRulesFiles; Fix = 'restore the sequential OpenAI -> Anthropic review adjudication guidance in worker-rules.md' }
+    @{ Name = 'review-adjudication-dispatch';     Regex = 'OpenAI[^\r\n]*Anthropic[^\r\n]*(?:\u7ec8\u88c1|\u6700\u7ec8\u88c1\u51b3)'; Files = $dispatchFiles; Fix = 'restore the OpenAI -> Anthropic review adjudication guidance in dispatch.md' }
+    @{ Name = 'review-adjudication-orchestrator'; Regex = '### Phase 4[^\r\n]*interrogate reviewers[^\r\n]*[\s\S]*OpenAI[\s\S]*Anthropic[^\r\n]*final adjudication'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore the sequential OpenAI -> Anthropic final adjudication guidance in Phase 4' }
 )
 
 foreach ($c in $contractMarkers) {
