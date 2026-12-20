@@ -212,6 +212,7 @@ $antiRotFiles = @(
 
 $commonPatterns = @(
     @{ Name = 'hardcoded-model-name'; Regex = '\b(neon|hydrogen|astra|sol|opus|terra|fable)\b|(?:\bgpt-\d|\bclaude-)' }
+    @{ Name = 'forbidden-vendor-abbrev'; Regex = 'A\u793e' }
     @{ Name = 'hardcoded-drive-path'; Regex = 'C:\\repos' }
     @{ Name = 'external-cli-coupling'; Regex = 'cursor-cli|agy-cursor|--permission-mode' }
 )
@@ -260,6 +261,9 @@ $contractMarkers = @(
     @{ Name = 'disable-model-invocation'; Regex = '(?m)^disable-model-invocation:\s*true\s*$'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore disable-model-invocation: true in orchestrator SKILL.md frontmatter' }
     @{ Name = 'codex-models-ref';        Regex = 'pstack-models\.md'; Files = @('codex/rules/AGENTS.md', 'codex/docs/dispatch.md', 'codex/docs/worker-rules.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore pstack-models.md reference in Codex files' }
     @{ Name = 'codex-harness-ref';       Regex = 'docs/harness/codex\.md'; Files = @('codex/rules/AGENTS.md', 'codex/docs/dispatch.md', 'codex/docs/worker-rules.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore docs/harness/codex.md reference in Codex files' }
+    @{ Name = 'review-arbitration-docs'; Regex = 'OpenAI[^\r\n]*Anthropic[^\r\n]*\u7ec8\u88c1'; Files = @('agy/docs/worker-rules.md', 'cursor/docs/worker-rules.md', 'codex/docs/worker-rules.md', 'agy/docs/dispatch.md', 'cursor/docs/dispatch.md', 'codex/docs/dispatch.md'); Fix = 'restore sequential OpenAI review and Anthropic arbitration guidance in worker-rules.md and dispatch.md' }
+    @{ Name = 'review-openai-orchestrator'; Regex = 'OpenAI[^\r\n]*interrogate reviewers'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore OpenAI-first review guidance in Phase 4 of orchestrator SKILL.md' }
+    @{ Name = 'review-anthropic-orchestrator'; Regex = 'Anthropic[^\r\n]*final arbitration'; Files = @('cursor/skills/orchestrator/SKILL.md', 'codex/skills/orchestrator/SKILL.md'); Fix = 'restore Anthropic final arbitration guidance in Phase 4 of orchestrator SKILL.md' }
 )
 
 foreach ($c in $contractMarkers) {
