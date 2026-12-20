@@ -515,6 +515,7 @@ function main() {
 
   const commonPatterns = [
     { name: 'hardcoded-model-name', regex: /\b(neon|hydrogen|astra|sol|opus|terra|fable|helium)\b/i },
+    { name: 'forbidden-vendor-shorthand', regex: /A\u793e/ },
     { name: 'hardcoded-drive-path', regex: /C:\\repos/i },
     { name: 'overlay-coupling', regex: /\b(agy-codex|agy-cursor|setup-pstack)\b/i },
     { name: 'stale-pstack-orchestrator', regex: /\/pstack:orchestrator\b/i },
@@ -772,6 +773,38 @@ function main() {
       regex: /\[轮次: 只查\][\s\S]*\[pstack: 未启用\][\s\S]*\[pstack调用模型: 未启用\]/,
       files: ['agy/rules/AGENTS.md', 'cursor/rules/fast-io-lite.mdc', 'codex/rules/AGENTS.md'],
       fix: 'restore the 3-line pstack turn receipt block',
+    },
+    {
+      name: 'sequential-review-openai-anthropic',
+      regex: /(?=[\s\S]*\bOpenAI\b)(?=[\s\S]*\bAnthropic\b)/,
+      files: [
+        'agy/skills/orchestrator/SKILL.md',
+        'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
+        'agy/docs/worker-rules.md',
+        'cursor/docs/worker-rules.md',
+        'codex/docs/worker-rules.md',
+        'agy/docs/dispatch.md',
+        'cursor/docs/dispatch.md',
+        'codex/docs/dispatch.md',
+      ],
+      fix: 'preserve both OpenAI and Anthropic review/adjudication guidance in orchestrator, worker-rules, and dispatch docs',
+    },
+    {
+      name: 'sequential-review-adjudication',
+      regex: /终裁|最终裁决|adjudicat/i,
+      files: [
+        'agy/skills/orchestrator/SKILL.md',
+        'cursor/skills/orchestrator/SKILL.md',
+        'codex/skills/orchestrator/SKILL.md',
+        'agy/docs/worker-rules.md',
+        'cursor/docs/worker-rules.md',
+        'codex/docs/worker-rules.md',
+        'agy/docs/dispatch.md',
+        'cursor/docs/dispatch.md',
+        'codex/docs/dispatch.md',
+      ],
+      fix: 'preserve the Anthropic final adjudication clause for over-engineering or scale-mismatch findings',
     },
   ];
 
