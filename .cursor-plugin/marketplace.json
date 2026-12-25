@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "fast-io-lite",
-      "source": "fast-io-lite",
+      "source": "fast-io-lite/cursor",
       "description": "Reduce agent round-trips, batch parallel file reads, and keep answers concise without desktop command-whitelist constraints."
     },
     {
