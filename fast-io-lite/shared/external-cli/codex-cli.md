@@ -18,15 +18,65 @@
 
 ## 3. 命令与沙箱隔离
 
-- **stdin UTF-8 prompt**：先把完整 prompt 写入临时 UTF-8 文件，再通过 stdin 管道传入（`- < <prompt-file>`），避免 shell 引号转义问题；执行结束后清理临时 prompt 文件。
-- **标准命令**：
+- **参数模板**（先把完整 prompt 写入**无 BOM 的 UTF-8** 临时文件，按原始字节走 stdin 传给 `- < <prompt-file>`；执行前将 `<model-id>` 替换为受信模型 slug，勿含引号或 shell 元字符）：
   ```sh
   codex exec -m <model-id> [-c model_reasoning_effort="<effort>"] -s <sandbox> --ephemeral --color never -C <dir> [-o <out-file>] - < <prompt-file>
   ```
-- 未声明 `@<effort>` 时省略 `-c model_reasoning_effort="<effort>"`，沿用 `~/.codex/config.toml` 默认配置。
+- **POSIX（`sh` / `bash` / `zsh`，含非 Windows `pwsh`）**：用独立子 shell 隔离 `set --` 与 `trap`，不污染调用方参数与信号处理器；用 `exit_code` 规避 `zsh` 只读变量 `status`；`mktemp` 或写入失败立即停止，退出码原样透传：
+  ```sh
+  # 先将 "<model-id>" 替换为受信模型 slug
+  if (
+    prompt_file="$(mktemp)" || exit $?
+    trap 'rc=$?; rm -f "$prompt_file"; exit "$rc"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    printf '%s' "$prompt" > "$prompt_file" || exit $?
+    set -- exec -m "<model-id>"
+    if [ -n "${effort:-}" ]; then set -- "$@" -c "model_reasoning_effort=\"$effort\""; fi
+    set -- "$@" -s "$sandbox" --ephemeral --color never -C "$dir"
+    if [ -n "${out_file:-}" ]; then set -- "$@" -o "$out_file"; fi
+    codex "$@" - < "$prompt_file"
+  ); then exit_code=0; else exit_code=$?; fi
+  ```
+- **Windows PowerShell 5.1 / 7**：勿用 `Get-Content | codex` 文本管道（PS 5.1 会改写编码与换行）。走 `cmd.exe /d /v:off /c` 固定模板与环境变量路径（兼容 npm `codex.cmd` 及含空格、`&`、`()`、`^`、`!`、`%` 路径），写入失败即停并清理临时文件与环境变量；非 Windows `pwsh` 直接使用上方 POSIX 版：
+  ```powershell
+  # 先将 "<model-id>" 替换为受信模型 slug
+  $promptFile = [IO.Path]::GetTempFileName()
+  $prevEnv = @{}
+  try {
+    [IO.File]::WriteAllText($promptFile, $prompt, [Text.UTF8Encoding]::new($false))
+    $vars = [ordered]@{
+      CODEX_BIN     = (Get-Command codex -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+      CODEX_EFFORT  = $effort
+      CODEX_SANDBOX = $sandbox
+      CODEX_DIR     = $dir
+      CODEX_OUT     = $outFile
+      CODEX_PROMPT  = $promptFile
+    }
+    foreach ($k in $vars.Keys) {
+      $prevEnv[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+      [Environment]::SetEnvironmentVariable($k, $vars[$k], 'Process')
+    }
+    $cmdLine = '""%CODEX_BIN%" exec -m "<model-id>" '
+    if ($effort)  { $cmdLine += '-c "model_reasoning_effort=%CODEX_EFFORT%" ' }
+    $cmdLine += '-s "%CODEX_SANDBOX%" --ephemeral --color never -C "%CODEX_DIR%"'
+    if ($outFile) { $cmdLine += ' -o "%CODEX_OUT%"' }
+    $cmdLine += ' - < "%CODEX_PROMPT%""'
+    & cmd.exe /d /v:off /c $cmdLine
+    $exitCode = $LASTEXITCODE
+  } finally {
+    foreach ($k in $prevEnv.Keys) {
+      if ($null -eq $prevEnv[$k]) { Remove-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue }
+      else { [Environment]::SetEnvironmentVariable($k, $prevEnv[$k], 'Process') }
+    }
+    Remove-Item -LiteralPath $promptFile -Force -ErrorAction SilentlyContinue
+  }
+  ```
+- **可选参数**：未声明 `@<effort>` 时留空 `effort`（沿用 `~/.codex/config.toml` 默认值）；无需落盘回复时留空 `out_file` / `$outFile`。Windows 用 `-c "model_reasoning_effort=%CODEX_EFFORT%"`（`codex exec -c` 对非 TOML 字面量按原始字符串处理），避免 `cmd.exe` 内嵌引号转义。
 - **只读角色**（独立复核、预规划、只读分析）：传 `-s read-only`，在 prompt 中明令禁止修改任何文件，执行结束后核对 `git status`。
 - **写码角色**（实现、修复、并发写入）：通过 `-C <dir>` 为每个写入者分配独立 worktree 或独立输出目录并传 `-s workspace-write`，**严禁直写共享工作树**。
-- **报错透传**：若 `codex` 不可用或执行失败，原样保留错误信息；有后续候选时按模型表顺序切换并明说原因，无可用候选时征得用户同意后再切换替代模型。
+- **报错透传**：原样保留 `stderr` 与非零退出码（`exit_code` / `$exitCode`）；`codex` 不可用或执行失败时，有后续候选按模型表顺序切换并明说原因，无可用候选时征得用户同意后再切换替代模型。
 
 ## 4. 跨宿主工具围栏
 
