@@ -18,15 +18,59 @@
 
 ## 3. 命令与沙箱隔离
 
-- **stdin UTF-8 prompt**：先把完整 prompt 写入临时 UTF-8 文件，再通过 stdin 管道传入（`- < <prompt-file>`），避免 shell 引号转义问题；执行结束后清理临时 prompt 文件。
-- **标准命令**：
+- **共享约定**：先把完整 prompt 写入**无 BOM 的 UTF-8** 临时文件，再按原始字节通过 stdin 传给 `codex exec … -`（避免 shell 引号转义和文本管道改写）；保留可选 `effort`、`-o <out-file>`、`-s <sandbox>`、`-C <dir>`、stderr 与非零退出码，并在 `trap` / `finally` 中清理临时 prompt 文件。
+- **POSIX（`sh` / `bash` / `zsh`）**：
   ```sh
-  codex exec -m <model-id> [-c model_reasoning_effort="<effort>"] -s <sandbox> --ephemeral --color never -C <dir> [-o <out-file>] - < <prompt-file>
+  prompt_file="$(mktemp)"
+  trap 'rm -f "$prompt_file"' EXIT HUP INT TERM
+  printf '%s' "$prompt" > "$prompt_file"
+  set -- exec -m "$model"
+  if [ -n "${effort:-}" ]; then set -- "$@" -c "model_reasoning_effort=\"$effort\""; fi
+  set -- "$@" -s "$sandbox" --ephemeral --color never -C "$dir"
+  if [ -n "${out_file:-}" ]; then set -- "$@" -o "$out_file"; fi
+  set -- "$@" -
+  if codex "$@" < "$prompt_file"; then status=0; else status=$?; fi
+  rm -f "$prompt_file"
+  trap - EXIT HUP INT TERM
   ```
-- 未声明 `@<effort>` 时省略 `-c model_reasoning_effort="<effort>"`，沿用 `~/.codex/config.toml` 默认配置。
+- **PowerShell 5.1 / 7（Windows 走 `cmd.exe` 原始字节重定向，兼容 npm `codex.cmd`；非 Windows 走 `sh`）**：勿用 `Get-Content | codex` 文本管道（PS 5.1 默认编码与换行处理会破坏字节）。Windows 用 `cmd /d /v:off /c` 配合固定命令串和带双引号的环境变量路径，避免动态拼接注入与 `%`/`!` 二次展开：
+  ```powershell
+  $promptFile = [IO.Path]::GetTempFileName()
+  $prevEnv = @{}
+  $vars = [ordered]@{
+    CODEX_MODEL   = $model
+    CODEX_EFFORT  = $effort
+    CODEX_SANDBOX = $sandbox
+    CODEX_DIR     = $dir
+    CODEX_OUT     = $outFile
+    CODEX_PROMPT  = $promptFile
+  }
+  try {
+    [IO.File]::WriteAllText($promptFile, $prompt, [Text.UTF8Encoding]::new($false))
+    if ($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) {
+      $vars.CODEX_BIN = (Get-Command codex -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+      foreach ($k in $vars.Keys) { $prevEnv[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $vars[$k], 'Process') }
+      $cmdLine = '""%CODEX_BIN%" exec -m "%CODEX_MODEL%"'
+      if ($effort) { $cmdLine += ' -c "model_reasoning_effort=%CODEX_EFFORT%"' }
+      $cmdLine += ' -s "%CODEX_SANDBOX%" --ephemeral --color never -C "%CODEX_DIR%"'
+      if ($outFile) { $cmdLine += ' -o "%CODEX_OUT%"' }
+      $cmdLine += ' - < "%CODEX_PROMPT%""'
+      & cmd.exe /d /v:off /c $cmdLine
+    } else {
+      foreach ($k in $vars.Keys) { $prevEnv[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $vars[$k], 'Process') }
+      & sh -c 'set -- exec -m "$CODEX_MODEL"; if [ -n "${CODEX_EFFORT:-}" ]; then set -- "$@" -c "model_reasoning_effort=\"$CODEX_EFFORT\""; fi; set -- "$@" -s "$CODEX_SANDBOX" --ephemeral --color never -C "$CODEX_DIR"; if [ -n "${CODEX_OUT:-}" ]; then set -- "$@" -o "$CODEX_OUT"; fi; set -- "$@" -; exec codex "$@" < "$CODEX_PROMPT"'
+    }
+    $exitCode = $LASTEXITCODE
+  } finally {
+    foreach ($k in $prevEnv.Keys) { if ($null -eq $prevEnv[$k]) { Remove-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue } else { [Environment]::SetEnvironmentVariable($k, $prevEnv[$k], 'Process') } }
+    Remove-Item -LiteralPath $promptFile -Force -ErrorAction SilentlyContinue
+  }
+  ```
+- **可选参数**：未声明 `@<effort>` 时将 `effort` 留空以省略 `-c model_reasoning_effort=...`，沿用 `~/.codex/config.toml` 默认值；无需落盘最终回复时将 `out_file` / `$outFile` 留空以省略 `-o`。Windows 示例使用 `-c "model_reasoning_effort=%CODEX_EFFORT%"`（`codex exec -c` 在 TOML 解析失败时按原始字符串处理），避免 `cmd.exe` 内嵌引号转义风险。
 - **只读角色**（独立复核、预规划、只读分析）：传 `-s read-only`，在 prompt 中明令禁止修改任何文件，执行结束后核对 `git status`。
 - **写码角色**（实现、修复、并发写入）：通过 `-C <dir>` 为每个写入者分配独立 worktree 或独立输出目录并传 `-s workspace-write`，**严禁直写共享工作树**。
-- **报错透传**：若 `codex` 不可用或执行失败，原样保留错误信息；有后续候选时按模型表顺序切换并明说原因，无可用候选时征得用户同意后再切换替代模型。
+- **报错透传**：原样保留 `stderr` 与非零退出码（`status` / `$exitCode`）；`codex` 不可用或执行失败时，有后续候选按模型表顺序切换并明说原因，无可用候选时征得用户同意后再切换替代模型。
+- **验收说明**：在临时目录用假 `codex` / `codex.cmd` 直接执行文档示例（不调真实模型），核对无 BOM UTF-8 多行中文/特殊字符/尾换行字节一致、带空格及 `&`、`()`、`^`、`!`、`%` 路径与可选参数 `argv` 准确、`stderr` 与非零退出码透传、临时文件与环境变量已清理，且 `git diff --check` 通过。
 
 ## 4. 跨宿主工具围栏
 
