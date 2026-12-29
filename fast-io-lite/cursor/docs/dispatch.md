@@ -4,7 +4,7 @@
 
 ## 1. 怎么派：路由与编排原则
 
-- **默认后台，指定才前台**：获准动手后默认派发后台执行代理，派完简短回报并立刻结束本轮把主对话还给用户（不等待、不轮询，等系统唤醒）；派原生 `Task` 时必须显式把 `run_in_background` 设为 `true`（漏设即前台，会被用户新消息中断）。仅当用户明确要求“前台直做 / 在主对话做”时才前台执行（建单条 Issue、纯 git 维护等秒级单步可顺手前台完成）。
+- **默认后台，指定才前台**：仅当用户明确要求“前台直做 / 在主对话做”时才前台执行（建单条 Issue、纯 git 维护等秒级单步可顺手前台完成）；除此之外，获准动手后项目代理一律派发后台执行代理，派原生 `Task` 时必须显式把 `run_in_background` 设为 `true`（漏设即前台，会被用户新消息中断），派完简短回报并立刻结束本轮把主对话还给用户（不等待、不轮询，等系统唤醒）。
 - **直读现成模型表与自主编排**：核对 `.cursor/rules/pstack-models.mdc`（优先工作区 `.cursor/rules/`，否则 `~/.cursor/rules/`，不复制新表），具体模型名一律以该文件为准。按其中的 `# orchestrator: <难>|<简>[, <候选难>|<候选简>...]` 行路由主后台模型（复杂/跨模块/高风险任务走左项，轻量/常规局部改动走右项；缺该行时复杂任务继承父模型、简单任务回落 `swarm workers`；实际模型与首选不一致时必须在派发回报里明说）。后台代理直接参考该模型表的角色配置，按任务复杂度自主编排调研、规划、实现、验证与独立复核闭环；仅当用户显式调用 `/orchestrator` 时，才在 brief 中附带 `.cursor/skills/orchestrator/SKILL.md`（派后台时不提前预读，前台直做时才读）。后台执行代理在独立复核时按 `worker-rules.md` 遵循 OpenAI 先深挖、后台自行审慎甄别并在怀疑过度工程化、防御过度或不适应项目当前规模（或用户显式要求全席双审）时自行调用模型表中 `interrogate reviewers` 或 `judgment and prose` 的 Anthropic 席位终裁并收敛闭环（前台直做时由当前执行会话同样遵循，项目代理不在收口时替后台做甄别或二次审阅）。
 - **跨 harness 工具路由与 `<large>|<small>` 阈值**：
   1. **按候选顺序解析执行载体**：从 `# orchestrator:` 当前候选出发——若为原生 Cursor 模型名，使用原生后台 `Task` 派发（指定精确模型，改码用独立 worktree）；若当前候选带外部 CLI 前缀（`agy-cli:` 对应 `<CursorRoot>/fast-io-lite/external-cli/agy-cli.md`，`codex-cli:` 对应 `<CursorRoot>/fast-io-lite/external-cli/codex-cli.md`，默认 `.cursor/fast-io-lite/external-cli/<prefix>.md`，不预读未命中文档），按需读取对应契约并通过 `Shell` 按契约调用。
