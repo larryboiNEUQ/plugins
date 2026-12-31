@@ -2,7 +2,7 @@
 
 Adapted from `oil-oil/agy-fast-io` for Antigravity CLI (`agy`), Cursor, and Codex workspaces:
 
-- **独立自包含、保留完整 `pstack` 流程与回执**：统一三宿主目录结构（`agy/`、`cursor/` 与 `codex/`），保留身份分流、只查 2 档、`pstack` 统一入口、合并/删分支门禁、末尾 3 行轮次回执、窄搜精读与精简回复。
+- **独立自包含、保留完整 `pstack` 流程与回执**：统一三宿主目录结构（`agy/`、`cursor/` 与 `codex/`），保留身份分流、快查前台/深查与重只查后台并复用的只查 2 档门禁、`pstack` 统一入口、合并/删分支门禁、4 步派发手册（含用户原话的 What-only brief 与三条防呆、唤醒自救/3 类收口过滤/多后台合批）、后台守则（含 PR/MR 盯完 CI，AGY 独有 `swarm` 显式 `post_message` 收尾与依赖直通）、末尾 3 行轮次回执、窄搜精读与精简回复。
 - **单一事实源（SSOT）与三端外部 CLI 全互通**：外部 CLI 纯执行契约统一维护于 `shared/external-cli/{agy-cli,codex-cli,cursor-cli}.md`（三宿主源目录均不重复存放 `external-cli/`）；AGY、Cursor、Codex 三端 `dispatch.md`、`worker-rules.md` 与 `skills/orchestrator/SKILL.md` 均支持按前缀互调另外两端的外部 CLI，并可配合纯单宿主 `pstack` 使用。
 - **跨平台零依赖校验与原子同步**：提供 Node ESM 脚本 `sync.mjs`（以及 Windows 参数兼容薄壳 `sync.ps1`）。
 

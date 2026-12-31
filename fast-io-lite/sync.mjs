@@ -526,6 +526,10 @@ function main() {
     cursor: { name: 'self-cli-prefix', regex: /\bcursor-cli:/i },
     codex: { name: 'self-cli-prefix', regex: /\bcodex-cli:/i },
   };
+  const nonexistentBoardToolPattern = {
+    name: 'nonexistent-board-tool-leak',
+    regex: /\b(?:post_message|swarm_wait)\b|@<worker>|@coordinator\b/,
+  };
   const brokenAgySourceLinkPattern = {
     name: 'broken-source-relative-link',
     regex: /\]\(\.\.\/\.\.\/docs\/external-cli\//i,
@@ -547,9 +551,9 @@ function main() {
     if (agyHostFiles.has(rel)) {
       patterns.push(selfCliPatterns.agy);
     } else if (cursorHostFiles.has(rel)) {
-      patterns.push(selfCliPatterns.cursor);
+      patterns.push(selfCliPatterns.cursor, nonexistentBoardToolPattern);
     } else if (codexHostFiles.has(rel)) {
-      patterns.push(selfCliPatterns.codex);
+      patterns.push(selfCliPatterns.codex, nonexistentBoardToolPattern);
     }
     if (rel === 'agy/skills/orchestrator/SKILL.md') {
       patterns.push(brokenAgySourceLinkPattern);
@@ -614,13 +618,14 @@ function main() {
     },
     {
       name: 'brief-contract',
-      regex: /\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*target repo root[^\r\n]*start phase/,
+      regex:
+        /\*\*Worker brief contract\*\*:[^\r\n]*What-only[^\r\n]*verbatim[^\r\n]*target repo root[^\r\n]*start phase/,
       files: [
         'agy/skills/orchestrator/SKILL.md',
         'cursor/skills/orchestrator/SKILL.md',
         'codex/skills/orchestrator/SKILL.md',
       ],
-      fix: 'restore What-only, target repo root, and start phase in Worker brief contract',
+      fix: 'restore What-only, verbatim user request, target repo root, and start phase in Worker brief contract',
     },
     {
       name: 'orchestrator-disable-model-invocation',
@@ -805,6 +810,70 @@ function main() {
         'codex/docs/dispatch.md',
       ],
       fix: 'preserve the Anthropic final adjudication clause for over-engineering or scale-mismatch findings',
+    },
+    {
+      name: 'brief-user-verbatim',
+      regex: /(?=[\s\S]*用户原话：)(?=[\s\S]*不擅自加码)/,
+      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md', 'codex/docs/dispatch.md'],
+      fix: 'restore verbatim user-request slot (用户原话：) and no-unrequested-add-ons clause (不擅自加码) in dispatch.md',
+    },
+    {
+      name: 'wake-self-unblock-and-filter',
+      regex:
+        /(?=[\s\S]*等待即停滞)(?=[\s\S]*仅以下\s*3\s*类)(?=[\s\S]*不复述)(?=[\s\S]*混合消息)(?=[\s\S]*无需操作)/,
+      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md', 'codex/docs/dispatch.md'],
+      fix: 'restore wake self-unblock (等待即停滞) and 3-category report filter (仅以下 3 类, 不复述, 混合消息, 无需操作) in dispatch.md',
+    },
+    {
+      name: 'worker-pr-ci-watch',
+      regex: /(?=[\s\S]*PR\/MR)(?=[\s\S]*CI)(?=[\s\S]*实修)(?=[\s\S]*空提交)/,
+      files: [
+        'agy/docs/worker-rules.md',
+        'cursor/docs/worker-rules.md',
+        'codex/docs/worker-rules.md',
+      ],
+      fix: 'restore PR/MR CI follow-through and anti-cheat rule (实修, 禁空提交/跳测) in worker-rules.md',
+    },
+    {
+      name: 'multi-bg-batch-reporting',
+      regex:
+        /^\s*- \*\*已完成\*\*[\s\S]*^\s*- \*\*失败\*\*[\s\S]*^\s*- \*\*仍在运行\*\*[\s\S]*^\s*- \*\*需你拍板\*\*/m,
+      files: ['agy/docs/dispatch.md', 'cursor/docs/dispatch.md', 'codex/docs/dispatch.md'],
+      fix: 'restore grouped multi-background batch summary (- **已完成** / - **失败** / - **仍在运行** / - **需你拍板**) in dispatch.md',
+    },
+    {
+      name: 'agy-batch-and-swarm-closure',
+      regex: /(?=[\s\S]*\bswarm_wait\b)(?=[\s\S]*\bpost_message\b)(?=[\s\S]*@<worker>)/,
+      files: ['agy/docs/dispatch.md'],
+      fix: 'restore AGY swarm_wait batching, post_message closure, and dependency @<worker> slot in agy/docs/dispatch.md',
+    },
+    {
+      name: 'agy-worker-swarm-closure',
+      regex: /(?=[\s\S]*\bpost_message\b)(?=[\s\S]*@<worker>)/,
+      files: ['agy/docs/worker-rules.md'],
+      fix: 'restore AGY swarm explicit post_message closure and dependency-only @<worker> peer notification in agy/docs/worker-rules.md',
+    },
+    {
+      name: 'cursor-batch-placeholder',
+      regex: /(?=[\s\S]*同轮合批)(?=[\s\S]*1\s*行)/,
+      files: ['cursor/docs/dispatch.md'],
+      fix: 'restore Cursor same-turn batching and 1-line minimal early-wake placeholder in cursor/docs/dispatch.md',
+    },
+    {
+      name: 'codex-batch-collect',
+      regex: /\*\*多后台合批汇报\*\*[^\r\n]*wait_agent/,
+      files: ['codex/docs/dispatch.md'],
+      fix: 'restore Codex wait_agent batch collection under **多后台合批汇报** in codex/docs/dispatch.md',
+    },
+    {
+      name: 'readonly-split-and-reuse',
+      regex: /(?=[\s\S]*1–2\s*次读取)(?=[\s\S]*立即释放主窗口)(?=[\s\S]*追问时，优先复用)/,
+      files: [
+        'agy/rules/AGENTS.md',
+        'cursor/rules/fast-io-lite.mdc',
+        'codex/rules/AGENTS.md',
+      ],
+      fix: 'restore 1-2 reads foreground / heavy read-only background auto-dispatch + follow-up reuse split in section 0',
     },
   ];
 
