@@ -2,7 +2,7 @@
 
 Adapted from `oil-oil/agy-fast-io` for Antigravity CLI (`agy`), Cursor, and Codex workspaces — **standalone & self-contained (no automatic `pstack` workflow binding)**:
 
-- 统一三宿主目录结构（`agy/`、`cursor/`、`codex/`）与外部 CLI 单一事实源（`shared/external-cli/`），保留身份分流、只查门禁、分支门禁、仓库根锚点、1–6 节纯 IO、两块式自主编排派发手册与后台守则，不绑定 `pstack` 自动入口、重只查路由或 3 行轮次回执。
+- 统一三宿主目录结构（`agy/`、`cursor/`、`codex/`）与外部 CLI 单一事实源（`shared/external-cli/`），保留身份分流、快查前台/重查后台并复用的只查门禁、分支门禁、仓库根锚点、1–6 节纯 IO、三块式自主编排派发手册（路由编排、含用户原话的 What-only brief 与三条防呆、唤醒自救/3 类收口过滤/多后台合批）与后台守则（含 PR/MR 盯完 CI，AGY 独有 `swarm` 显式 `post_message` 收尾与依赖直通），不绑定 `pstack` 自动入口、`pstack` 重只查路由或 3 行轮次回执。
 - 直读现有模型表（AGY 读 `~/.gemini/config/pstack/models.md`，Cursor 读 `.cursor/rules/pstack-models.mdc`，Codex 读 `${CODEX_HOME:-~/.codex}/pstack-models.md`），不复制模型表；三端全互通共享 `shared/external-cli/{agy-cli,codex-cli,cursor-cli}.md` 单一事实源，同步时按矩阵仅分发“另外两家”的外部 CLI 执行契约（不把宿主自己的 CLI 契约拷给自己，三端源目录下均禁止重复建 `external-cli/`），按模型前缀按需加载，不依赖 `pstack/docs/harness/agy.md`。
 - 三端对称提供手动触发的四阶段编排技能 `skills/orchestrator/SKILL.md`（`disable-model-invocation: true`），自包含、不自动触发（均支持按前缀路由到外部 CLI；Codex 侧含动态 effort 阶梯，命中跨厂商 `agy-cli:`/`cursor-cli:` 可满足真正跨家族评审，同家族时诚实标注）。
 - 提供零依赖跨平台 Node ESM 校验与两阶段 SHA256 原子同步脚本 `sync.mjs`（macOS / Linux / Windows 通用，支持失败回滚与 Codex `AGENTS.md` 标记块幂等合并），并保留参数兼容薄壳 `sync.ps1`。
