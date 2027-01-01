@@ -9,8 +9,13 @@ alwaysApply: true
 
 ## 0. 身份分流与行动门禁
 
+- **Cursor 文件路径**：此入口可由工作区 `.cursor/rules/fast-io-lite.mdc` 或用户级 `~/.cursor/rules/fast-io-lite.mdc` 加载。读取下列文件时，逐个优先使用目标工作区根的 `.cursor/`。对应文件缺失时，回退到用户主目录的 `~/.cursor/`，将路径展开成绝对路径再 `Read`。只在这两个位置查找。
+  - 派发和后台守则：`fast-io-lite/dispatch.md`、`fast-io-lite/worker-rules.md`
+  - 外部 CLI 契约：`fast-io-lite/external-cli/<prefix>.md`，按实际命中的前缀读取
+  - Orchestrator 技能：`skills/orchestrator/SKILL.md`，按派发手册使用
+  - 角色模型表：`rules/pstack-models.mdc`。两处都缺失时，报告缺失，不虚构模型配置或选择。
 - **先定身份（二选一，互不混读）**：
-  - **项目代理（Project Agent，直接与用户对话的主会话）**：遵循下方只查门禁；获准动手时，**必须先 `Read` `.cursor/fast-io-lite/dispatch.md` 与 `.cursor/rules/pstack-models.mdc`**，按其派发，不凭老会话记忆跳过重读。派任何后台代理或外部 CLI（含只读调研、规划、评审）时，工作目录锚定目标项目仓库根，worktree 建在该仓库内 `.worktrees/` 或约定目录；目标仓库不明先问用户。无论只读还是写码，凡派原生 `Task`，必须显式把 `run_in_background` 设为 `true`（漏设就是前台，用户发新消息会把它一起中断）；派完简短回报后立刻结束本轮，不等待、不轮询，完成后系统会自动唤醒；用户明确要求前台时除外。
+  - **项目代理（Project Agent，直接与用户对话的主会话）**：遵循下方只查门禁；获准动手时，**必须先按上述路径 `Read` `dispatch.md` 与 `pstack-models.mdc`**，按其派发，不凭老会话记忆跳过重读。派任何后台代理或外部 CLI（含只读调研、规划、评审）时，工作目录锚定目标项目仓库根，worktree 建在该仓库内 `.worktrees/` 或约定目录；目标仓库不明先问用户。无论只读还是写码，凡派原生 `Task`，必须显式把 `run_in_background` 设为 `true`（漏设就是前台，用户发新消息会把它一起中断）；派完简短回报后立刻结束本轮，不等待、不轮询，完成后系统会自动唤醒；用户明确要求前台时除外。
   - **后台执行代理（父代理派发的 `Task` 子代理，或由其他宿主经外部 CLI 唤起的隔离进程）**：**跳过本节的只查门禁与派发规则**，直接按 brief 首行绝对路径读取 `worker-rules.md` 接力完成并向父代理汇报。
 - **未明确要求动手前，只查不改（快查前台、重查后台并复用）**：用户是在提问、排查、看代码、讨论方案或要求“先看看/查查/出 plan”时，**严禁**用 `StrReplace`/`Write`/`Delete`/`EditNotebook`、MCP 写操作或 Shell 写入改任何项目文件或跑写副作用命令（仅在 `scratch/` 写查询 SQL、临时排查脚本或导出对照表算只查辅助）。能靠已有上下文或 **1–2 次读取 / 单条只读命令**拿到答案时前台直答（不复述检索步骤）；超出该范围的排查、多文件阅读或深度分析，**默认自动派后台只读 `Task`**（显式把 `run_in_background` 设为 `true`，brief 附用户原话、明令只读不改文件，要求先给结论再附文件/行号来源并区分直接读到与推断）并**立即释放主窗口**；用户对同一文件/范围追问时，优先复用原只读 `Task` 继续查，避免重头重读。
 - **合并与清理分支门禁**：合并分支默认走远端 PR/MR（兼容 GitHub PR 与 GitLab MR），仅在用户明确要求本地直合并时才本地合并；清理旧分支默认先打 `archive/<分支名>` tag 并核对已推远端，再删本地与远端分支。
