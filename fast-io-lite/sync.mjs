@@ -44,6 +44,18 @@ function expandTilde(inputPath) {
   return inputPath;
 }
 
+function renderGlobalCursorFile(source, cursorRoot) {
+  const root = cursorRoot.split(path.sep).join('/');
+  return source
+    .replace('（优先工作区 `.cursor/rules/`，否则 `~/.cursor/rules/`，不复制新表）', '（不复制新表）')
+    .replace(' (workspace `.cursor/rules/` first, else `~/.cursor/rules/`)', '')
+    .replaceAll('，默认 `.cursor/fast-io-lite/external-cli/<prefix>.md`', '')
+    .replace(' (default `.cursor/fast-io-lite/external-cli/agy-cli.md` for `agy-cli:`, `.cursor/fast-io-lite/external-cli/codex-cli.md` for `codex-cli:`)', '')
+    .replace('对应 `fast-io-lite/external-cli/', '对应 `.cursor/fast-io-lite/external-cli/')
+    .replace('Model table: <绝对路径: pstack-models.mdc>', 'Model table: <绝对路径: .cursor/rules/pstack-models.mdc>')
+    .replace(/<CursorRoot>|\.cursor(?=\/)/g, () => root);
+}
+
 const KNOWN_OPTIONS = new Set([
   '--check-only',
   '--target',
@@ -1275,6 +1287,7 @@ function main() {
       addError('--cursor-root cannot be empty.');
     } else {
       const resolvedCursorRoot = path.resolve(expandTilde(opts.cursorRoot));
+      const globalInstall = canonicalPath(resolvedCursorRoot) === canonicalPath(path.join(os.homedir(), '.cursor'));
       activeRoots.push({ flag: '--cursor-root', dir: resolvedCursorRoot });
       const cursorMap = [
         { rel: 'cursor/rules/fast-io-lite.mdc', dstRel: 'rules/fast-io-lite.mdc', mode: 'copy' },
@@ -1306,6 +1319,7 @@ function main() {
           mode: item.mode,
           src: path.resolve(rootDir, item.rel),
           dst: path.resolve(resolvedCursorRoot, item.dstRel),
+          globalCursorRoot: globalInstall ? resolvedCursorRoot : null,
         });
       }
     }
@@ -1438,6 +1452,9 @@ function main() {
         const existingText = existed ? origBytes.toString('utf8') : null;
         const mergedText = mergeCodexAgentsContent(srcText, existingText);
         expectedBytes = Buffer.from(mergedText, 'utf8');
+      } else if (pair.globalCursorRoot) {
+        const srcText = fs.readFileSync(pair.src, 'utf8');
+        expectedBytes = Buffer.from(renderGlobalCursorFile(srcText, pair.globalCursorRoot), 'utf8');
       } else {
         expectedBytes = fs.readFileSync(pair.src);
       }
