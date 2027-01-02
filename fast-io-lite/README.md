@@ -76,7 +76,12 @@ node fast-io-lite/sync.mjs
 node fast-io-lite/sync.mjs --target agy --agy-plugin-dir <path-to-agy-plugin>
 node fast-io-lite/sync.mjs --target cursor --cursor-root <path-to-.cursor>
 node fast-io-lite/sync.mjs --target codex --codex-root <path-to-.codex>
+
+# 安装到 Cursor 用户目录
+node fast-io-lite/sync.mjs --target cursor --cursor-root ~/.cursor
 ```
+
+同步到 `~/.cursor` 时，安装器会将 Cursor 规则、手册、契约和技能中的路径写成用户目录内的绝对路径。同步到工作区时沿用原有文件内容。用户级安装读取 `~/.cursor/rules/pstack-models.mdc`，模型表由用户独立配置。
 
 PowerShell 薄壳保持参数兼容：
 
